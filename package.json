@@ -29,6 +29,7 @@
     "check:package": "node tools/check-package.mjs",
     "test": "node --test test/*.test.ts",
     "example": "node example/local.ts",
+    "bench:phases": "node tools/benchmarks/profile.ts",
     "bench:vault": "node tools/benchmarks/run.ts"
   },
   "dependencies": {

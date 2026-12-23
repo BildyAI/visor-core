@@ -13,6 +13,10 @@ export function stampOf(stat: BigIntStats | undefined) {
   return stat && [stat.dev, stat.ino, stat.mode, stat.nlink, stat.ctimeNs, stat.mtimeNs, stat.size].join("/");
 }
 
+export function directoryId(stat: BigIntStats | undefined) {
+  return stat?.isDirectory() ? `${stat.dev}/${stat.ino}` : undefined;
+}
+
 export function unchanged(stamps: ReadonlyMap<string, string | undefined>) {
   return [...stamps].every(([filename, stamp]) =>
     stampOf(lstatSync(filename, { bigint: true, throwIfNoEntry: false })) === stamp);

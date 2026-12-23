@@ -12,8 +12,8 @@ export function vaultDirectory(
 ): LoadDirectory {
   return (source) => {
     const { root } = source;
-    const { stamps, ...selection } = discover(root, true);
-    const { paths } = selection;
+    const { stamps, paths, totalBytes, visitedEntries } = discover(root, true);
+    const selection = { paths, totalBytes, visitedEntries };
     if (paths.length === 0) {
       throw new VisorError("invalid-input");
     }

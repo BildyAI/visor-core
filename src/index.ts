@@ -12,7 +12,7 @@ import type {
   Revision,
   Scope,
 } from "./contract.ts";
-import type { SelectVaultPaths } from "./core/ports.ts";
+import type { ParseBatch, SelectVaultPaths } from "./core/ports.ts";
 import { createVisor } from "./core/scenarios.ts";
 import type { DirectoryIndex, DirectoryInput, LinkQuery, Links, Note, VaultDiscoveryPolicy, VaultInput }
   from "./core/vault.ts";
@@ -81,12 +81,15 @@ export function openVisor(filename: string, options?: VisorOptions): Visor {
   const discover = localVaultDiscovery(options?.vaultDiscovery ?? { allowedRoots: [] }, root);
   const loadFiles = vaultFiles(root);
   const persistence = root ? disk(root, digest) : memory();
+  // Увеличиваем номер при изменении сохраняемых результатов разбора.
+  let batches: ParseBatch | undefined = analysisCache(root, digest, [1, typescriptVersion, yamlVersion]);
   let closed = false;
 
   return createVisor({
     ...persistence,
     close() {
       closed = true;
+      batches = undefined;
       persistence.close();
     },
     active: () => !closed,
@@ -95,8 +98,7 @@ export function openVisor(filename: string, options?: VisorOptions): Visor {
     selectVaultPaths: (directory) => discover(directory).paths,
     knowledge,
     analyze,
-    // Увеличиваем номер при изменении сохраняемых результатов разбора.
-    ...(root && { parseBatch: analysisCache(root, digest, [1, typescriptVersion, yamlVersion]) }),
+    parseBatch: (...args) => batches?.(...args),
     graph,
     search,
     now: () => new Date().toISOString(),

@@ -3,8 +3,8 @@ import { posix } from "node:path";
 import ts from "typescript";
 
 import type { Model } from "./contract.ts";
-import type { Analyze } from "./core/ports.ts";
-import { parseDirectly } from "./core/ports.ts";
+import type { Analyze, WatchTarget } from "./core/ports.ts";
+import { deriveDirectly, parseDirectly } from "./core/ports.ts";
 
 const extensions = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
 export const typescriptVersion = ts.version;
@@ -48,11 +48,12 @@ function imports(path: string, content: string): string[] {
   return [...names];
 }
 
-function resolveImport(files: Set<string>, path: string, name: string): string | undefined {
+function resolveImport(files: Set<string>, path: string, name: string, watch: WatchTarget): string | undefined {
   if (!/^\.\.?\//u.test(name)) {
     return undefined;
   }
   const target = posix.join(posix.dirname(path), name);
+  watch(target);
   if (files.has(target)) {
     return target;
   }
@@ -64,22 +65,31 @@ function resolveImport(files: Set<string>, path: string, name: string): string |
     }
   }
 
-  return candidates.find((candidate) => files.has(candidate));
+  return candidates.find((candidate) => {
+    watch(candidate);
+
+    return files.has(candidate);
+  });
 }
 
-export const analyze: Analyze = (files, parse = parseDirectly) => {
+export const analyze: Analyze = (files, parse = parseDirectly, derive = deriveDirectly) => {
   const sources = files.filter((file) => isSource(file.path));
   const modules = new Set(sources.filter((file) => !isTest(file.path)).map((file) => file.path));
   const dependencies: Model["dependencies"] = [];
   const tests: Model["tests"] = [];
   for (const { path, content } of sources) {
-    const targets = new Set<string>();
-    for (const name of parse(posix.extname(path), content, () => imports(path, content))) {
-      const target = resolveImport(modules, path, name);
-      if (target && target !== path) {
-        targets.add(target);
+    const names = parse(posix.extname(path), content, () => imports(path, content));
+    const targets = derive("imports", path, (watch) => {
+      const unique = new Set<string>();
+      for (const name of names) {
+        const target = resolveImport(modules, path, name, watch);
+        if (target && target !== path) {
+          unique.add(target);
+        }
       }
-    }
+
+      return [...unique];
+    });
     for (const to of targets) {
       if (isTest(path)) {
         tests.push({ moduleId: to, path });

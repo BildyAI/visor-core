@@ -4,10 +4,9 @@ import { parseDocument, visit } from "yaml";
 import yaml from "yaml/package.json" with { type: "json" };
 
 import { VisorError } from "../contract.ts";
-import type { Model } from "../contract.ts";
-import type { ParseFile, SourceFiles } from "../core/ports.ts";
+import type { WatchTarget } from "../core/ports.ts";
 import { properties } from "../core/vault.ts";
-import type { Knowledge, Note } from "../core/vault.ts";
+import type { Note } from "../core/vault.ts";
 
 export const yamlVersion = yaml.version;
 
@@ -42,29 +41,50 @@ function parseNote(content: string): Omit<Note, "path"> {
   return { properties: data, text: lines.slice(end + 1).join("\n") };
 }
 
-function resolver(paths: Set<string>) {
+function uniqueNames(paths: Set<string>) {
   const names = new Map<string, string | undefined>();
   for (const path of paths) {
     const name = posix.basename(path);
     names.set(name, names.has(name) ? undefined : path);
   }
 
-  return (from: string, target: string, wiki: boolean) => {
+  return names;
+}
+
+export function markdownResolver(paths: Set<string>) {
+  let names: ReturnType<typeof uniqueNames> | undefined;
+
+  return (from: string, target: string, wiki: boolean, watch: WatchTarget) => {
     if (/^[/\\]|[\\:]/u.test(target)) {
       return undefined;
     }
     const relative = posix.join(posix.dirname(from), target);
     const options = wiki && !target.startsWith(".") ? [target, relative] : [relative];
     for (const candidate of options) {
+      watch(candidate);
       if (paths.has(candidate)) {
         return candidate;
       }
-      if (paths.has(`${candidate}.md`)) {
-        return `${candidate}.md`;
+      const markdown = `${candidate}.md`;
+      watch(markdown);
+      if (paths.has(markdown)) {
+        return markdown;
       }
     }
+    if (wiki) {
+      names ??= uniqueNames(paths);
+      watch(target, true);
+      const exact = names.get(target);
+      if (exact) {
+        return exact;
+      }
+      const markdown = `${target}.md`;
+      watch(markdown, true);
 
-    return wiki ? names.get(target) ?? names.get(`${target}.md`) : undefined;
+      return names.get(markdown);
+    }
+
+    return undefined;
   };
 }
 
@@ -85,60 +105,11 @@ function scan(line: string, text?: string) {
   };
 }
 
-function parseDocumentFacts(content: string) {
+export function parseDocumentFacts(content: string) {
   const note = parseNote(content);
   const metadata = Object.values(note.properties).flat()
     .filter((value) => typeof value === "string").map((value) => scan(value));
   const prose = note.text.split(/\r?\n/u).map((line) => scan(line, line.trim()));
 
   return { note, lines: [...metadata, ...prose].filter(({ targets }) => targets.length) };
-}
-
-export function parseMarkdown(files: SourceFiles, parse: ParseFile): Knowledge & { mentions: Model["notes"] } {
-  const paths = new Set(files.map(({ path }) => path));
-  const resolve = resolver(paths);
-  const ids = new Set<string>();
-  const mentions: Model["notes"] = [];
-  const result: Knowledge = { notes: [], links: [], broken: [] };
-
-  function resolveLine(path: string, { targets, text }: ReturnType<typeof scan>) {
-    const hits = new Set<string>();
-    for (const { wiki, target, literal } of targets) {
-      const to = literal ? paths.has(literal) && literal : resolve(path, target, wiki);
-      if (to) {
-        hits.add(to);
-      } else if (!literal && target && !/^[a-z]+:|^\/\//iu.test(target)) {
-        result.broken.push({ from: path, target });
-      }
-    }
-    for (const to of hits) {
-      result.links.push({ from: path, to, kind: "link" });
-      if (text !== undefined) {
-        mentions.push({ moduleId: to, path, text });
-      }
-    }
-  }
-
-  try {
-    for (const { path, content } of files) {
-      if (/\.md$/iu.test(path)) {
-        const { note, lines } = parse("vault-markdown", content, () => parseDocumentFacts(content));
-        const { id } = note.properties;
-        if (typeof id === "string") {
-          if (ids.has(id)) {
-            throw new VisorError("invalid-input");
-          }
-          ids.add(id);
-        }
-        result.notes.push({ path, ...note });
-        for (const line of lines) {
-          resolveLine(path, line);
-        }
-      }
-    }
-  } catch {
-    throw new VisorError("invalid-input");
-  }
-
-  return { ...result, mentions };
 }

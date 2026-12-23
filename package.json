@@ -26,6 +26,7 @@
     "lint": "eslint .",
     "format": "eslint . --fix",
     "build": "npm run tsc -- -p tsconfig.build.json",
+    "check:package": "node tools/check-package.mjs",
     "test": "node --test test/*.test.ts",
     "example": "node example/local.ts"
   },

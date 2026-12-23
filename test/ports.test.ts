@@ -34,6 +34,7 @@ function setup() {
       return true;
     },
     cache: { read: () => undefined, write: () => undefined },
+    selectVaultPaths: () => [],
     loadFiles: () => snapshot,
     knowledge: () => ({ notes: [], links: [], broken: [], mentions: [] }),
     graph: () => () => ({ incoming: [], outgoing: [], broken: [] }),
@@ -105,6 +106,7 @@ await test("Подмена загрузки, знаний, графа и пои�
   const calls: string[] = [];
   const visor = createVisor({
     ...ports,
+    selectVaultPaths: (root) => [`${root}/a.demo`],
     loadFiles() {
       calls.push("чтение");
 
@@ -127,6 +129,7 @@ await test("Подмена загрузки, знаний, графа и пои�
     },
   });
   const input = { repository, ref: "main", root: "demo", paths: ["a.demo", "z.demo"] };
+  assert.deepEqual(visor.selectVaultPaths(input.root), ["demo/a.demo"]);
   assert.throws(() => visor.indexVault({ ...scope, grants: [] }, input), { code: "forbidden" });
   assert.deepEqual(calls, []);
   visor.indexVault(scope, input);
@@ -135,4 +138,5 @@ await test("Подмена загрузки, знаний, графа и пои�
   assert.deepEqual(visor.findNotes(scope, { revision, query: "" }), []);
   assert.deepEqual(calls, ["чтение", "знания", "граф", "поиск"]);
   visor.close();
+  assert.throws(() => visor.selectVaultPaths(input.root), { code: "temporarily-unavailable" });
 });

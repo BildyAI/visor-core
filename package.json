@@ -26,10 +26,12 @@
     "lint": "eslint .",
     "format": "eslint . --fix",
     "build": "npm run tsc -- -p tsconfig.build.json",
+    "check:package": "node tools/check-package.mjs",
     "test": "node --test test/*.test.ts",
     "example": "node example/local.ts"
   },
   "dependencies": {
+    "ignore": "7.0.18",
     "typescript": "6.0.3",
     "yaml": "2.9.1",
     "zod": "4.6.7"

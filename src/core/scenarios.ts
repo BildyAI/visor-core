@@ -44,6 +44,14 @@ export function createVisor(ports: Ports) {
     });
   }
 
+  function selectVaultPaths(root: string) {
+    if (!ports.active()) {
+      throw new VisorError("temporarily-unavailable");
+    }
+
+    return ports.selectVaultPaths(root);
+  }
+
   function indexVault(scope: Scope, input: VaultInput) {
     const source = validate(vaultSchema, input);
     let snapshot: RepositorySnapshot | undefined;
@@ -157,6 +165,7 @@ export function createVisor(ports: Ports) {
   return {
     index,
     indexVault,
+    selectVaultPaths,
     findModules,
     findNotes,
     links,

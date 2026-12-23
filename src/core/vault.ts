@@ -1,12 +1,15 @@
 import { z } from "zod";
 
-import { pathSchema, resource, revisionSchema } from "../contract.ts";
+import { pathSchema, resource, revisionSchema, VisorError } from "../contract.ts";
+
+export const vaultReadLimits = { maxFiles: 2048, maxFileBytes: 1024 * 1024, maxTotalBytes: 16 * 1024 * 1024 };
 
 export const vaultSchema = z.strictObject({
   root: z.string().min(1),
   repository: resource,
   ref: z.string().min(1).refine((ref) => ref.trim() !== "" && !ref.includes("\0")),
-  paths: z.array(pathSchema).min(1).max(2048).refine((paths) => new Set(paths).size === paths.length),
+  paths: z.array(pathSchema).min(1).max(vaultReadLimits.maxFiles)
+    .refine((paths) => new Set(paths).size === paths.length),
 });
 export const linkQuery = z.strictObject({ revision: revisionSchema, path: pathSchema });
 const scalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
@@ -39,4 +42,30 @@ export interface Links {
   incoming: Edge[];
   outgoing: Edge[];
   broken: string[];
+}
+
+export interface VaultDiscoveryLimits {
+  maxEntries: number;
+  maxDepth: number;
+  maxFiles: number;
+  maxFileBytes: number;
+  maxTotalBytes: number;
+  maxIgnoreBytes: number;
+}
+export interface VaultDiscoveryPolicy {
+  allowedRoots: readonly string[];
+  excludePaths?: readonly string[];
+  limits?: Partial<VaultDiscoveryLimits>;
+}
+export class VaultDiscoveryLimitError extends VisorError {
+  readonly limit: keyof VaultDiscoveryLimits;
+  readonly maximum: number;
+
+  constructor(limit: keyof VaultDiscoveryLimits, maximum: number) {
+    super("invalid-input");
+    this.name = "VaultDiscoveryLimitError";
+    this.message = `Превышен лимит выбора файлов Vault ${limit} (${maximum}).`;
+    this.limit = limit;
+    this.maximum = maximum;
+  }
 }

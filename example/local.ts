@@ -36,8 +36,8 @@ try {
     writeFileSync(join(root, path), content);
   }
 
-  const visor = openVisor(state);
-  const paths = files.map(([path]) => path);
+  const visor = openVisor(state, { vaultDiscovery: { allowedRoots: [root] } });
+  const paths = visor.selectVaultPaths(root);
   const { revision, modelId } = visor.indexVault(scope, { root, repository, ref: "local", paths });
   const { modules } = visor.findModules(scope, { revision, query: "cart" });
   const snapshot = visor.getContext(scope, {

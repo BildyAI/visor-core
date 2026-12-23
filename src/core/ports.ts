@@ -5,6 +5,7 @@ import type { IndexData, Knowledge, Links, Note, VaultInput } from "./vault.ts";
 export type SourceFiles = readonly Readonly<RepositorySnapshot["files"][number]>[];
 export type Analyze = (files: SourceFiles) => Pick<Model, "modules" | "dependencies" | "tests">;
 export type LoadFiles = (input: VaultInput) => RepositorySnapshot;
+export type SelectVaultPaths = (root: string) => string[];
 export type ExtractKnowledge = (
   files: SourceFiles,
   modules: Set<string>,
@@ -71,6 +72,7 @@ export interface Persistence {
 export interface Ports extends Persistence {
   active: () => boolean;
   loadFiles: LoadFiles;
+  selectVaultPaths: SelectVaultPaths;
   analyze: Analyze;
   knowledge: ExtractKnowledge;
   graph: Graph;

@@ -3,21 +3,18 @@ import { join, resolve, sep } from "node:path";
 
 import { VisorError } from "../contract.ts";
 import type { LoadFiles } from "../core/ports.ts";
+import { vaultReadLimits } from "../core/vault.ts";
 
+import { excludedVaultSegment, sensitiveVaultName, vaultExtension } from "./policy.ts";
 import { treeId } from "./tree.ts";
 
-const excluded = /^(?:node_modules|vendor|dist|build|coverage|out|target|secrets?|credentials?|private[-_]?keys?)$/iu;
-const sensitive = /(?:^|[._-])(?:secrets?|credentials?|passwords?|tokens?|id_rsa|id_ed25519|env)(?:[._-]|$)/iu;
-const maxFile = 1024 * 1024;
-
 function checkPath(root: string, path: string) {
-  if (!path.isWellFormed() || !/\.(?:md|[cm]?[jt]s|[jt]sx)$/iu.test(path)
-    || sensitive.test(path.split("/").at(-1) ?? "")) {
+  if (!path.isWellFormed() || !vaultExtension.test(path) || sensitiveVaultName.test(path.split("/").at(-1) ?? "")) {
     throw new VisorError("invalid-input");
   }
   let current = root;
   for (const part of path.split("/")) {
-    if (part.startsWith(".") || excluded.test(part)) {
+    if (excludedVaultSegment(part)) {
       throw new VisorError("invalid-input");
     }
     current = join(current, part);
@@ -26,7 +23,8 @@ function checkPath(root: string, path: string) {
     }
   }
   const stat = lstatSync(current, { bigint: true });
-  if (!stat.isFile() || stat.nlink !== 1n || stat.size > maxFile || realpathSync.native(current) !== current) {
+  if (!stat.isFile() || stat.nlink !== 1n || stat.size > vaultReadLimits.maxFileBytes
+    || realpathSync.native(current) !== current) {
     throw new VisorError("invalid-input");
   }
 
@@ -65,7 +63,7 @@ export function vaultFiles(storage?: string): LoadFiles {
         || (storage && (storage === base || storage.startsWith(base + sep) || base.startsWith(storage + sep)))) {
         throw new VisorError("invalid-input");
       }
-      let remaining = 16 * maxFile;
+      let remaining = vaultReadLimits.maxTotalBytes;
       const batch = paths.map((path) => {
         const result = readFile(base, path, remaining);
         remaining -= result.bytes;

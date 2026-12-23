@@ -1,0 +1,81 @@
+import type { Model, Module, RepositorySnapshot, Request, Revision, VisorError } from "../contract.ts";
+
+import type { IndexData, Knowledge, Links, Note, VaultInput } from "./vault.ts";
+
+export type SourceFiles = readonly Readonly<RepositorySnapshot["files"][number]>[];
+export type Analyze = (files: SourceFiles) => Pick<Model, "modules" | "dependencies" | "tests">;
+export type LoadFiles = (input: VaultInput) => RepositorySnapshot;
+export type ExtractKnowledge = (
+  files: SourceFiles,
+  modules: Set<string>,
+  vault: boolean,
+) => Knowledge & { mentions: Model["notes"] };
+
+export interface StoredRecord {
+  id: string;
+  body: string;
+}
+
+export interface ModelRecord extends StoredRecord {
+  analysis: string;
+  selection: string;
+  knowledge: Knowledge;
+  indexHash: string;
+}
+
+export interface AuditEntry {
+  time: string;
+  subject: string;
+  owner: string;
+  method: Request["method"] | "index" | "indexVault" | "links" | "findNotes";
+  requestId: string;
+  outcome: "ok" | VisorError["code"];
+}
+
+export interface Models {
+  read(owner: string, revision: Revision): ModelRecord | undefined;
+}
+export interface Snapshots {
+  read(owner: string, id: string): StoredRecord | undefined;
+}
+export interface Audit {
+  append(entry: AuditEntry): void;
+}
+export type Change = { kind: "models"; revision: Revision; record: ModelRecord; index: string }
+  | { kind: "contexts"; record: StoredRecord };
+
+// false означает, что другой вызов успел занять ключ. Аудит этой попытки ещё не записан.
+export type Commit = (change: Change, success: AuditEntry) => boolean;
+
+// Каталог уже опубликован, но подтверждение долговечности записи не получено.
+export class PublishedError extends Error {}
+
+export interface Cache {
+  read(key: string): string | undefined;
+  write(key: string, data: string): void;
+}
+export type Graph = (data: IndexData, knowledge: Knowledge) => (path: string) => Links;
+export type Search = (data: IndexData, model: Model, knowledge: Knowledge) => {
+  modules(query: string): Module[];
+  notes(query: string): Note[];
+};
+
+export interface Persistence {
+  models: Models;
+  snapshots: Snapshots;
+  audit: Audit;
+  commit: Commit;
+  cache: Cache;
+  close(): void;
+}
+export interface Ports extends Persistence {
+  active: () => boolean;
+  loadFiles: LoadFiles;
+  analyze: Analyze;
+  knowledge: ExtractKnowledge;
+  graph: Graph;
+  search: Search;
+  now: () => string;
+  requestId: () => string;
+  digest: (text: string) => string;
+}

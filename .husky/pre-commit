@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+
+if git diff --cached --quiet; then
+  exit 0
+fi
+
+# Включая tsconfig и правила ESLint из того же индекса, что и исходники.
+snapshot=$(mktemp -d "${TMPDIR:-/tmp}/visor-index.XXXXXXXX")
+trap 'rm -rf "$snapshot"' EXIT
+trap 'exit 1' HUP INT TERM
+git checkout-index --all --ignore-skip-worktree-bits --prefix="$snapshot/"
+ln -s "$PWD/node_modules" "$snapshot/node_modules"
+(
+  cd "$snapshot"
+  npm run --silent lint
+)

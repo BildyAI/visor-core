@@ -13,6 +13,8 @@ import type {
   Revision,
   Scope,
 } from "./contract.ts";
+import { createKnowledgeModel, readKnowledgeModel } from "./core/knowledge/model.ts";
+import { createKnowledgeSnapshot, readKnowledgeSnapshot } from "./core/knowledge/snapshot.ts";
 import type { ParseBatch, SelectVaultPaths } from "./core/ports.ts";
 import { createVisor } from "./core/scenarios.ts";
 import type {
@@ -37,6 +39,14 @@ import { vaultFiles } from "./vault/files.ts";
 import { knowledge } from "./vault/knowledge.ts";
 import { yamlVersion } from "./vault/markdown.ts";
 import { watchIntervals, watchVault } from "./vault/watch.ts";
+
+export type { KnowledgeComponent, KnowledgeFact, KnowledgeModel, KnowledgeSource } from "./core/knowledge/model.ts";
+export type {
+  KnowledgeModelInput,
+  KnowledgeModelRecord,
+  KnowledgeSnapshot,
+  KnowledgeSystem,
+} from "./core/knowledge/schema.ts";
 
 export type {
   DirectoryIndex,
@@ -95,9 +105,14 @@ export interface LocalVisor extends Visor {
   watchVault(scope: Scope, input: DirectoryInput, listener?: VaultWatchListener): VaultWatch;
 }
 
+const digest = (text: string) => createHash("sha256").update(text).digest("hex");
+export const createKnowledgeModelV2 = createKnowledgeModel.bind(undefined, digest);
+export const readKnowledgeModelV2 = readKnowledgeModel.bind(undefined, digest);
+export const createKnowledgeSnapshotV2 = createKnowledgeSnapshot.bind(undefined, digest);
+export const readKnowledgeSnapshotV2 = readKnowledgeSnapshot.bind(undefined, digest);
+
 export function openVisor(filename: string, options?: VisorOptions): LocalVisor {
   const intervals = options?.vaultWatch && watchIntervals(options.vaultWatch);
-  const digest = (text: string) => createHash("sha256").update(text).digest("hex");
   const root = filename === ":memory:" ? undefined : initialize(filename);
   const discover = localVaultDiscovery(options?.vaultDiscovery ?? { allowedRoots: [] }, root);
   const loadFiles = vaultFiles(root);

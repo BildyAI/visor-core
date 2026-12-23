@@ -68,6 +68,8 @@ export default defineConfig(
   restrictPackages(["src/analysis.ts"], "typescript|node:path"),
   restrictPackages(["src/storage.ts", "src/disk/*.ts"], "zod|node:fs|node:path|node:crypto"),
   restrictPackages(["src/vault/files.ts"], "node:fs|node:path"),
+  restrictPackages(["src/vault/discovery.ts"], "node:fs|node:path"),
+  restrictPackages(["src/vault/ignore.ts"], "ignore|node:fs|node:path"),
   restrictPackages(["src/vault/tree.ts"], "node:crypto"),
   restrictPackages(["src/vault/knowledge.ts"], "node:path"),
   restrictPackages(["src/vault/markdown.ts"], "node:path|yaml"),

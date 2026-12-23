@@ -1,9 +1,9 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { TestContext } from "node:test";
 
 import { openVisor } from "../src/index.ts";
-import type { GetContext, RepositorySnapshot, Scope, Visor } from "../src/index.ts";
+import type { GetContext, RepositorySnapshot, Scope, VaultDiscoveryPolicy, Visor } from "../src/index.ts";
 
 export const repository = { provider: "local", instance: "https://code.invalid", id: "42", path: "demo/shop" };
 export const revision = { repository, ref: "main", sha: "1".repeat(40) };
@@ -65,6 +65,29 @@ export function storePath(t: TestContext) {
   t.after(() => rmSync(directory, { recursive: true, force: true }));
 
   return join(directory, "state");
+}
+
+export function vaultFixture(t: TestContext) {
+  const root = storePath(t);
+  mkdirSync(root);
+  function write(path: string, content = "") {
+    const filename = join(root, path);
+    mkdirSync(dirname(filename), { recursive: true });
+    writeFileSync(filename, content);
+  }
+  function writeAll(paths: string) {
+    for (const path of paths.trim().split("\n")) {
+      write(path);
+    }
+  }
+  function open(policy?: Omit<VaultDiscoveryPolicy, "allowedRoots">, state = ":memory:") {
+    const visor = openVisor(state, { vaultDiscovery: { ...policy, allowedRoots: [root] } });
+    t.after(() => visor.close());
+
+    return visor;
+  }
+
+  return { root, write, writeAll, open };
 }
 
 export function indexed(t: TestContext, filename = ":memory:") {

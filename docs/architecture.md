@@ -8,6 +8,7 @@
 
 | Порт | Ответственность и реализация |
 | --- | --- |
+| `SelectVaultPaths` | [Локальный обход](../src/vault/discovery.ts) выбирает пути для заданного приложением корня, применяет ограничения и [правила Git](../src/vault/ignore.ts). |
 | `LoadFiles` | [Загрузчик Vault](../src/vault/files.ts) читает разрешённый набор. [Дерево](../src/vault/tree.ts) задаёт его SHA. |
 | `Analyze` | [Анализатор](../src/analysis.ts) извлекает модули, импорты и тесты из текстов в памяти. |
 | `ExtractKnowledge` | [Адаптер знаний](../src/vault/knowledge.ts) сохраняет поведение v1 или разбирает [свойства, заметки и ссылки](../src/vault/markdown.ts). |

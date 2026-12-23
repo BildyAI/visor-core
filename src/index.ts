@@ -1,0 +1,77 @@
+import { createHash, randomUUID } from "node:crypto";
+
+import { analyze } from "./analysis.ts";
+import type {
+  ContextSnapshot,
+  FindModules,
+  GetContext,
+  ModuleList,
+  ReadContext,
+  RepositorySnapshot,
+  Response,
+  Revision,
+  Scope,
+} from "./contract.ts";
+import { createVisor } from "./core/scenarios.ts";
+import type { LinkQuery, Links, Note, VaultInput } from "./core/vault.ts";
+import { initialize } from "./disk/files.ts";
+import { graph, memory, search } from "./memory.ts";
+import { disk } from "./storage.ts";
+import { vaultFiles } from "./vault/files.ts";
+import { knowledge } from "./vault/knowledge.ts";
+
+export type { LinkQuery, Links, Note, VaultInput } from "./core/vault.ts";
+
+export { VisorError } from "./contract.ts";
+export type {
+  ContextSnapshot,
+  FindModules,
+  GetContext,
+  Module,
+  ModuleList,
+  Permission,
+  ReadContext,
+  RepositorySnapshot,
+  Request,
+  Resource,
+  Response,
+  Revision,
+  Scope,
+  Section,
+} from "./contract.ts";
+
+export interface Visor {
+  indexVault(scope: Scope, input: VaultInput): { readonly modelId: string; readonly revision: Revision };
+  links(scope: Scope, input: LinkQuery): Links;
+  findNotes(scope: Scope, input: FindModules): readonly Note[];
+  index(scope: Scope, snapshot: RepositorySnapshot): { readonly modelId: string };
+  findModules(scope: Scope, input: FindModules): ModuleList;
+  getContext(scope: Scope, input: GetContext): ContextSnapshot;
+  readContext(scope: Scope, input: ReadContext): ContextSnapshot;
+  request(scope: Scope, request: unknown): Response;
+  close(): void;
+}
+
+export function openVisor(filename: string): Visor {
+  const digest = (text: string) => createHash("sha256").update(text).digest("hex");
+  const root = filename === ":memory:" ? undefined : initialize(filename);
+  const persistence = root ? disk(root, digest) : memory();
+  let closed = false;
+
+  return createVisor({
+    ...persistence,
+    close() {
+      closed = true;
+      persistence.close();
+    },
+    active: () => !closed,
+    loadFiles: vaultFiles(root),
+    knowledge,
+    analyze,
+    graph,
+    search,
+    now: () => new Date().toISOString(),
+    requestId: randomUUID,
+    digest,
+  });
+}

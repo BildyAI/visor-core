@@ -53,7 +53,8 @@ export interface AuditEntry {
   time: string;
   subject: string;
   owner: string;
-  method: Request["method"] | "index" | "indexVault" | "indexDirectory" | "links" | "findNotes";
+  method: Request["method"] | "index" | "indexVault" | "indexDirectory" | "links" | "findNotes"
+    | "projectKnowledgeModelV2";
   requestId: string;
   outcome: "ok" | VisorError["code"];
 }

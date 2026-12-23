@@ -58,6 +58,13 @@ await test("Свойства, поиск заметок, прямые и обр�
   const context = visor.getContext(scope, { revision, modelId, moduleIds: ["cart.ts"], include: ["architecture"] });
   assert.deepEqual(context.architecture, [text]);
   assert.deepEqual(context.sources.map(({ path }) => path), ["cart.ts", "notes/cart.md"]);
+  const projected = visor.projectKnowledgeModelV2(scope, { revision, modelId, systemId: "vault" });
+  assert.deepEqual(projected.data.sources.map((item) => item.revision), [{ kind: "tree", sha: revision.sha }]);
+  const mentions = projected.data.facts.filter(({ target }) => target === null);
+  assert.deepEqual(mentions.map(({ subject, value }) => [subject.componentKey, value]), [
+    [JSON.stringify(["module", "cart.ts"]), { path: "notes/cart.md", text }],
+    [JSON.stringify(["module", "price.ts"]), { path: "notes/cart.md", text }],
+  ]);
   const limited = { ...scope, grants: scope.grants.filter(({ permission }) => permission !== "context.read") };
   assert.throws(() => visor.links(limited, { revision, path: "cart.ts" }), { code: "forbidden" });
   assert.throws(() => visor.findNotes(limited, { revision, query: "" }), { code: "forbidden" });

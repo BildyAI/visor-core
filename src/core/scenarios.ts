@@ -24,6 +24,8 @@ import type {
 import { selectContext } from "./context.ts";
 import { failure, invoke } from "./execution.ts";
 import { vaultIndexing } from "./indexing.ts";
+import { projectKnowledgeModel } from "./knowledge/projection.ts";
+import type { ProjectKnowledgeModel } from "./knowledge/projection.ts";
 import { modelQueries, register } from "./models.ts";
 import type { Ports, StoredRecord } from "./ports.ts";
 import { decodeContext, encode } from "./records.ts";
@@ -156,6 +158,7 @@ export function createVisor(ports: Ports) {
     links,
     getContext,
     readContext,
+    projectKnowledgeModelV2: (scope: Scope, input: ProjectKnowledgeModel) => projectKnowledgeModel(ports, scope, input),
     request,
     close: () => ports.close(),
   };

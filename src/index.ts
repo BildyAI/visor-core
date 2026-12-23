@@ -14,7 +14,9 @@ import type {
   Scope,
 } from "./contract.ts";
 import { createKnowledgeModel, readKnowledgeModel } from "./core/knowledge/model.ts";
+import type { ProjectKnowledgeModel } from "./core/knowledge/projection.ts";
 import { reconcileKnowledgeModel } from "./core/knowledge/reconcile.ts";
+import type { KnowledgeModelRecord } from "./core/knowledge/schema.ts";
 import { createKnowledgeSnapshot, readKnowledgeSnapshot } from "./core/knowledge/snapshot.ts";
 import type { ParseBatch, SelectVaultPaths } from "./core/ports.ts";
 import { createVisor } from "./core/scenarios.ts";
@@ -42,6 +44,7 @@ import { yamlVersion } from "./vault/markdown.ts";
 import { watchIntervals, watchVault } from "./vault/watch.ts";
 
 export type { KnowledgeComponent, KnowledgeFact, KnowledgeModel, KnowledgeSource } from "./core/knowledge/model.ts";
+export type { ProjectKnowledgeModel } from "./core/knowledge/projection.ts";
 export type {
   FactRef,
   KnowledgeEvidence,
@@ -95,6 +98,7 @@ export interface Visor {
   findModules(scope: Scope, input: FindModules): ModuleList;
   getContext(scope: Scope, input: GetContext): ContextSnapshot;
   readContext(scope: Scope, input: ReadContext): ContextSnapshot;
+  projectKnowledgeModelV2(scope: Scope, input: ProjectKnowledgeModel): KnowledgeModelRecord;
   request(scope: Scope, request: unknown): Response;
   close(): void;
 }

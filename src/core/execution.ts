@@ -26,6 +26,7 @@ const rights = {
   indexDirectory: "model.write",
   links: "context.read",
   findNotes: "context.read",
+  projectKnowledgeModelV2: ["modules.read", "context.read"],
 } as const;
 
 interface Result<T> {
@@ -40,7 +41,7 @@ export function invoke<T>(
   repository: Resource,
   method: AuditEntry["method"],
   requestId: string,
-  perform: (owner: string) => Result<T>,
+  perform: (owner: string, scope: Scope) => Result<T>,
 ): T {
   if (!active()) {
     throw new VisorError("temporarily-unavailable");
@@ -52,12 +53,14 @@ export function invoke<T>(
   }
 
   try {
-    if (!scope.grants.some((grant) =>
-      grant.permission === rights[method] && sameResource(grant.repository, repository))) {
+    const required = rights[method];
+    const permissionsForMethod = typeof required === "string" ? [required] : required;
+    if (!permissionsForMethod.every((permission) => scope.grants.some((grant) =>
+      grant.permission === permission && sameResource(grant.repository, repository)))) {
       throw new VisorError("forbidden");
     }
 
-    const { value, change, save } = perform(owner);
+    const { value, change, save } = perform(owner, scope);
     freeze(value);
     if (!change) {
       audit.append(event("ok"));
@@ -80,7 +83,7 @@ export function invoke<T>(
 
       return value;
     }
-    const winner = perform(owner);
+    const winner = perform(owner, scope);
     if (winner.change) {
       throw new VisorError("temporarily-unavailable");
     }

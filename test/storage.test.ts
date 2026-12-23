@@ -98,8 +98,14 @@ await test("Сбой записи аудита откатывает сохран
     assert.equal(commits(filename, "models").length, 1);
     assert.equal(fs.readdirSync(join(filename, "cache")).length, 1);
     assert.throws(() => visor.getContext(scope, input), { code: "temporarily-unavailable" });
+    const projection = { revision, modelId: input.modelId, systemId: "system" };
+    assert.throws(() => visor.projectKnowledgeModelV2(scope, projection), { code: "temporarily-unavailable" });
     const failures = events(filename).filter((row) => row.get("outcome") === "temporarily-unavailable");
-    assert.deepEqual(failures.map((row) => row.get("method")).sort(), ["index", "visor.getContext"]);
+    assert.deepEqual(failures.map((row) => row.get("method")).sort(), [
+      "index",
+      "projectKnowledgeModelV2",
+      "visor.getContext",
+    ]);
     assert.equal(commits(filename, "contexts").length, 0);
   } finally {
     fault.mock.restore();

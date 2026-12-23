@@ -4,13 +4,13 @@ import { validate, VisorError } from "../../contract.ts";
 import type { Ports } from "../ports.ts";
 
 import { normalizeJson } from "./json.ts";
-import type { Json } from "./json.ts";
+import type { JsonWithOptionalFields } from "./json.ts";
 import { systemSchema } from "./schema.ts";
 import type { KnowledgeSystem } from "./schema.ts";
 
 export type Digest = Ports["digest"];
 
-export function identify(digest: Digest, domain: string, ...parts: Json[]): string {
+export function identify(digest: Digest, domain: string, ...parts: JsonWithOptionalFields[]): string {
   return digest(JSON.stringify(normalizeJson(["visor-knowledge", domain, ...parts])));
 }
 
@@ -37,7 +37,7 @@ export function indexUnique<T>(values: T[], keyOf: (value: T) => string): Map<st
   return index;
 }
 
-export function resolve<T>(index: ReadonlyMap<string, T>, key: string): T {
+export function resolve<TKey, T>(index: ReadonlyMap<TKey, T>, key: TKey): T {
   const value = index.get(key);
   if (value === undefined) {
     throw new VisorError("invalid-input");

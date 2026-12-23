@@ -14,6 +14,7 @@ import type {
   Scope,
 } from "./contract.ts";
 import { createKnowledgeModel, readKnowledgeModel } from "./core/knowledge/model.ts";
+import { reconcileKnowledgeModel } from "./core/knowledge/reconcile.ts";
 import { createKnowledgeSnapshot, readKnowledgeSnapshot } from "./core/knowledge/snapshot.ts";
 import type { ParseBatch, SelectVaultPaths } from "./core/ports.ts";
 import { createVisor } from "./core/scenarios.ts";
@@ -42,6 +43,8 @@ import { watchIntervals, watchVault } from "./vault/watch.ts";
 
 export type { KnowledgeComponent, KnowledgeFact, KnowledgeModel, KnowledgeSource } from "./core/knowledge/model.ts";
 export type {
+  FactRef,
+  KnowledgeEvidence,
   KnowledgeModelInput,
   KnowledgeModelRecord,
   KnowledgeSnapshot,
@@ -108,6 +111,7 @@ export interface LocalVisor extends Visor {
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 export const createKnowledgeModelV2 = createKnowledgeModel.bind(undefined, digest);
 export const readKnowledgeModelV2 = readKnowledgeModel.bind(undefined, digest);
+export const reconcileKnowledgeModelV2 = reconcileKnowledgeModel.bind(undefined, digest);
 export const createKnowledgeSnapshotV2 = createKnowledgeSnapshot.bind(undefined, digest);
 export const readKnowledgeSnapshotV2 = readKnowledgeSnapshot.bind(undefined, digest);
 

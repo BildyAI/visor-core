@@ -35,9 +35,7 @@ const input: KnowledgeModelInput = {
   ],
 };
 
-function roundTrip(value: unknown): unknown {
-  return JSON.parse(JSON.stringify(value));
-}
+const roundTrip = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
 function reordered(): KnowledgeModelInput {
   return {
@@ -52,6 +50,7 @@ await test("v2 сохраняет ID при повторном чтении и �
   const record = createKnowledgeModelV2(input);
   const model = readKnowledgeModelV2(system, record);
   assert.deepEqual(readKnowledgeModelV2(system, roundTrip(record)), model);
+  assert.equal(model.versionId, "06b8f90389109dd7a56c3d113c00f3a3d85b07da0eb86604aa2b102935dabd87");
   assert.equal(JSON.stringify(createKnowledgeModelV2(reordered())), JSON.stringify(record));
 
   const [target, subject] = model.components;
@@ -95,6 +94,7 @@ await test("новая ревизия и переименование сохра
   assert.notEqual(after.facts[0]?.versionId, before.facts[0]?.versionId);
 
   const snapshot = createKnowledgeSnapshotV2(system, record, before.facts.map(({ id }) => id));
+  assert.equal(snapshot.snapshotId, "f33eb069e99501f021a5cb7239b396cc3f55df42bfb9ecd60bf584557378154b");
   assert.deepEqual(readKnowledgeSnapshotV2(system, record, roundTrip(snapshot)), snapshot);
   assert.throws(() => readKnowledgeSnapshotV2(system, next, snapshot), { code: "invalid-input" });
 });

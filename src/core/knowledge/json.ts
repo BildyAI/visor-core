@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+export type JsonWithOptionalFields = null | boolean | number | string | JsonWithOptionalFields[]
+  | { [key: string]: JsonWithOptionalFields | undefined };
 
 function isJson(value: unknown, ancestors: Set<object>): value is Json {
   if (value === null || typeof value === "string" || typeof value === "boolean") {
@@ -35,7 +37,7 @@ export function compare(left: string, right: string): number {
   return Number(left > right);
 }
 
-export function normalizeJson(value: Json): Json {
+export function normalizeJson(value: JsonWithOptionalFields): Json {
   if (value === null || typeof value !== "object") {
     return value === 0 ? 0 : value;
   }
@@ -44,5 +46,5 @@ export function normalizeJson(value: Json): Json {
   }
   const entries = Object.entries(value).sort(([left], [right]) => compare(left, right));
 
-  return Object.fromEntries(entries.map(([key, item]) => [key, normalizeJson(item)]));
+  return Object.fromEntries(entries.flatMap(([key, item]) => item === undefined ? [] : [[key, normalizeJson(item)]]));
 }

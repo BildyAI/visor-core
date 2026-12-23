@@ -4,10 +4,15 @@ import { componentKey, factKey, sameResource } from "./evidence.ts";
 import { createKnowledgeModel, loadKnowledgeModel } from "./model.ts";
 import { checkSystem, indexUnique, resolve } from "./records.ts";
 import type { Digest } from "./records.ts";
+import { candidatesOf } from "./relations.ts";
 import { modelInput } from "./schema.ts";
 import type { KnowledgeModelInput, KnowledgeModelRecord, KnowledgeSystem } from "./schema.ts";
 
 type Fact = KnowledgeModelInput["facts"][number];
+
+function endpointsOf(fact: Fact) {
+  return [fact.subject, ...(fact.target ? [fact.target] : candidatesOf(fact))];
+}
 
 function retain(fact: Fact, sourceMissing: boolean, componentMissing: boolean): Fact[] {
   const { evidence } = fact;
@@ -42,9 +47,8 @@ export function reconcileKnowledgeModel(
   }
   for (const fact of next.facts) {
     resolve(sources, fact.origin.sourceKey);
-    resolve(components, componentKey(fact.subject));
-    if (fact.target) {
-      resolve(components, componentKey(fact.target));
+    for (const endpoint of endpointsOf(fact)) {
+      resolve(components, componentKey(endpoint));
     }
     if (fact.evidence?.status !== "active") {
       throw new VisorError("invalid-input");
@@ -60,10 +64,10 @@ export function reconcileKnowledgeModel(
 
       return [];
     }
+    const endpoints = endpointsOf(fact);
     const sourceMissing = !sources.has(fact.origin.sourceKey)
-      || !sources.has(fact.subject.sourceKey) || (fact.target !== null && !sources.has(fact.target.sourceKey));
-    const componentMissing = !components.has(componentKey(fact.subject))
-      || (fact.target !== null && !components.has(componentKey(fact.target)));
+      || endpoints.some(({ sourceKey }) => !sources.has(sourceKey));
+    const componentMissing = endpoints.some((endpoint) => !components.has(componentKey(endpoint)));
 
     return retain(fact, sourceMissing, componentMissing);
   });

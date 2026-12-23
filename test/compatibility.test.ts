@@ -72,17 +72,17 @@ await test("Проекция эталона v1 переживает переза
   assert.deepEqual(modulePaths.sort(), modules.modules.flatMap(({ paths }) => paths).sort());
   const paths = new Map(model.components.map(({ id, path }) => [id, path]));
   const cart = model.facts.filter((fact) => paths.get(fact.subjectId) === "src/cart.ts");
-  const imports = cart.flatMap(({ targetId }) => targetId === null ? [] : [paths.get(targetId)]);
+  const imports = cart.filter(({ relation }) => relation?.kind === "import")
+    .flatMap(({ targetId }) => targetId === null ? [] : [paths.get(targetId)]);
   assert.deepEqual(imports.sort(), context.dependencies.map(({ to }) => to).sort());
   const tests = new Map(model.components.filter(({ kind }) => kind === "test").map(({ id, path }) => [id, path]));
-  const cartTests = model.facts.filter(({ subjectId, targetId }) =>
-    targetId !== null && paths.get(targetId) === "src/cart.ts" && tests.has(subjectId));
+  const cartTests = model.facts.filter(({ subjectId, targetId, relation }) => relation?.kind === "verifies"
+    && targetId !== null && paths.get(targetId) === "src/cart.ts" && tests.has(subjectId));
   assert.deepEqual(cartTests.map(({ subjectId }) => tests.get(subjectId)).sort(), [...context.tests].sort());
   assert.deepEqual(cart.filter(({ target }) => target === null).map(({ value }) => value), [
     { path: "README.md", text: context.architecture[0] },
     { path: "docs/design.md", text: context.architecture[1] },
   ]);
-  assert.ok(model.facts.every((fact) => !Object.hasOwn(fact, "evidence")));
   visor.close();
   rmSync(join(filename, "cache"), { recursive: true });
   rmSync(join(filename, "analysis-cache"), { recursive: true });

@@ -43,12 +43,22 @@ const evidence = z.strictObject({
   method,
   status: z.enum(["active", "superseded", "withdrawn"]),
 });
+const relationKind = z.enum(["import", "calls", "exposes", "verifies", "implements"]);
+const relation = z.strictObject({
+  kind: relationKind,
+  resolution: z.discriminatedUnion("status", [
+    z.strictObject({ status: z.literal("resolved") }),
+    z.strictObject({ status: z.literal("ambiguous"), reference: key, candidates: z.array(componentRef).min(2) }),
+    z.strictObject({ status: z.literal("unresolved"), reference: key }),
+  ]),
+});
 const fact = z.strictObject({
   ...factRef.shape,
   target: componentRef.nullable(),
   origin: z.strictObject({ kind: z.enum(["observed", "declared", "manual", "inferred"]), sourceKey: key }),
   value: jsonSchema.transform(normalizeJson),
   evidence: evidence.optional(),
+  relation: relation.optional(),
 });
 
 export const modelInput = z.strictObject({
@@ -80,3 +90,5 @@ export type KnowledgeSnapshot = z.infer<typeof snapshotRecord>;
 export type ComponentRef = z.infer<typeof componentRef>;
 export type FactRef = z.infer<typeof factRef>;
 export type KnowledgeEvidence = z.infer<typeof evidence>;
+export type KnowledgeRelationKind = z.infer<typeof relationKind>;
+export type KnowledgeRelationAssertion = z.infer<typeof relation>;

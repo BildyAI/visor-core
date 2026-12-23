@@ -8,8 +8,9 @@ import { decodeModel } from "../records.ts";
 
 import { factKey } from "./evidence.ts";
 import { createKnowledgeModel } from "./model.ts";
+import { resolve } from "./records.ts";
 import { systemSchema } from "./schema.ts";
-import type { KnowledgeModelInput, KnowledgeModelRecord, KnowledgeSystem } from "./schema.ts";
+import type { ComponentRef, KnowledgeModelInput, KnowledgeModelRecord, KnowledgeSystem } from "./schema.ts";
 
 const projection = get.pick({ revision: true, modelId: true }).extend({ systemId: systemSchema.shape.systemId });
 export type ProjectKnowledgeModel = z.infer<typeof projection>;
@@ -18,11 +19,12 @@ function project(
   digest: Ports["digest"],
   system: KnowledgeSystem,
   model: Model,
-  kind: "git" | "tree",
+  analysis: string,
 ): KnowledgeModelRecord {
   const { repository, sha } = model.revision;
   const sourceKey = JSON.stringify(repository);
   const origin = { kind: "observed", sourceKey } as const;
+  const revision = { kind: analysis === "vault-1" ? "tree" : "git", sha } as const;
   const moduleRef = (id: string) => ({ sourceKey, componentKey: JSON.stringify(["module", id]) });
   const components: KnowledgeModelInput["components"] = model.modules.map(({ id, paths: [path] }) => {
     if (path === undefined) {
@@ -36,14 +38,36 @@ function project(
     facts.set(factKey(fact), fact);
   }
 
+  function addRelation(kind: "import" | "test", subject: ComponentRef, to: string, path: string) {
+    const key = JSON.stringify([kind, to]);
+    add({
+      key,
+      subject,
+      target: moduleRef(to),
+      origin,
+      value: null,
+      relation: { kind: kind === "test" ? "verifies" : "import", resolution: { status: "resolved" } },
+      evidence: {
+        claimKey: key,
+        resource: repository,
+        revision,
+        locator: { path },
+        method: { kind: "observed", analyzer: { id: "visor-core", version: analysis } },
+        status: "active",
+      },
+    });
+  }
+
+  const modulePaths = new Map(components.map(({ componentKey, path }) => [componentKey, path]));
   for (const { from, to } of model.dependencies) {
-    add({ key: JSON.stringify(["import", to]), subject: moduleRef(from), target: moduleRef(to), origin, value: null });
+    const subject = moduleRef(from);
+    addRelation("import", subject, to, resolve(modulePaths, subject.componentKey));
   }
   const tests = new Map<string, KnowledgeModelInput["components"][number]>();
   for (const { moduleId, path } of model.tests) {
     const subject = { sourceKey, componentKey: JSON.stringify(["test", path]) };
     tests.set(path, { ...subject, kind: "test", path });
-    add({ key: JSON.stringify(["test", moduleId]), subject, target: moduleRef(moduleId), origin, value: null });
+    addRelation("test", subject, moduleId, path);
   }
   for (const { moduleId, path, text } of model.notes) {
     add({
@@ -57,7 +81,7 @@ function project(
 
   return createKnowledgeModel(digest, {
     system,
-    sources: [{ key: sourceKey, resource: repository, revision: { kind, sha } }],
+    sources: [{ key: sourceKey, resource: repository, revision }],
     components: [...components, ...tests.values()],
     facts: [...facts.values()],
   });
@@ -76,8 +100,7 @@ export function projectKnowledgeModel(ports: Ports, scope: Scope, input: Project
       throw new VisorError("stale-revision");
     }
     const { workspaceId, projectId } = authority;
-    const kind = record.analysis === "vault-1" ? "tree" : "git";
 
-    return { value: project(ports.digest, { workspaceId, projectId, systemId }, model, kind) };
+    return { value: project(ports.digest, { workspaceId, projectId, systemId }, model, record.analysis) };
   });
 }

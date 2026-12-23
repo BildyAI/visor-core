@@ -45,14 +45,10 @@ import { watchIntervals, watchVault } from "./vault/watch.ts";
 
 export type { KnowledgeComponent, KnowledgeFact, KnowledgeModel, KnowledgeSource } from "./core/knowledge/model.ts";
 export type { ProjectKnowledgeModel } from "./core/knowledge/projection.ts";
-export type {
-  FactRef,
-  KnowledgeEvidence,
-  KnowledgeModelInput,
-  KnowledgeModelRecord,
-  KnowledgeSnapshot,
-  KnowledgeSystem,
-} from "./core/knowledge/schema.ts";
+export type { KnowledgeRelation } from "./core/knowledge/relations.ts";
+export type { FactRef, KnowledgeEvidence, KnowledgeModelInput, KnowledgeModelRecord } from "./core/knowledge/schema.ts";
+export type { KnowledgeRelationAssertion, KnowledgeRelationKind } from "./core/knowledge/schema.ts";
+export type { KnowledgeSnapshot, KnowledgeSystem } from "./core/knowledge/schema.ts";
 
 export type {
   DirectoryIndex,

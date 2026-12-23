@@ -1,8 +1,8 @@
 import { VisorError } from "../../contract.ts";
 
-import { normalizeJson } from "./json.ts";
+import { compare, normalizeJson } from "./json.ts";
 import { indexUnique, resolve } from "./records.ts";
-import type { ComponentRef, FactRef, KnowledgeModelInput } from "./schema.ts";
+import type { ComponentRef, FactRef, KnowledgeEvidence, KnowledgeModelInput } from "./schema.ts";
 
 type Fact = KnowledgeModelInput["facts"][number];
 type Source = KnowledgeModelInput["sources"][number];
@@ -13,6 +13,16 @@ export function componentKey({ sourceKey, componentKey: key }: ComponentRef): st
 
 export function factKey({ subject, key }: FactRef): string {
   return JSON.stringify([subject.sourceKey, subject.componentKey, key]);
+}
+
+export function normalizeEvidence(evidence: KnowledgeEvidence): KnowledgeEvidence {
+  const { locator, method } = evidence;
+  const { path, range, pointer } = locator;
+  if (method.kind === "inferred") {
+    method.inputs.sort((left, right) => compare(factKey(left), factKey(right)));
+  }
+
+  return { ...evidence, locator: { path, ...(range && { range }), ...(pointer && { pointer }) } };
 }
 
 export function sameResource(left: Source["resource"], right: Source["resource"]): boolean {
@@ -84,7 +94,7 @@ export function conflicts(facts: Fact[]): Set<Fact> {
   for (const fact of facts) {
     if (fact.evidence?.status === "active") {
       const group = factKey({ subject: fact.subject, key: fact.evidence.claimKey });
-      const value = JSON.stringify(normalizeJson([fact.target, fact.value]));
+      const value = JSON.stringify(normalizeJson([fact.target, fact.value, fact.relation ?? null]));
       const variants = groups.get(group) ?? new Map<string, Fact[]>();
       const matches = variants.get(value) ?? [];
       matches.push(fact);

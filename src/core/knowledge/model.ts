@@ -1,9 +1,19 @@
 import { validate, VisorError } from "../../contract.ts";
 
-import { checkEvidence, componentKey, conflicts, dependencies, dependencyOrder, factKey } from "./evidence.ts";
+import {
+  checkEvidence,
+  componentKey,
+  conflicts,
+  dependencies,
+  dependencyOrder,
+  factKey,
+  normalizeEvidence,
+} from "./evidence.ts";
 import { compare } from "./json.ts";
 import { checkSystem, checkVersion, identify, indexUnique, resolve } from "./records.ts";
 import type { Digest } from "./records.ts";
+import { candidatesOf, checkRelation, collectRelations } from "./relations.ts";
+import type { KnowledgeRelation } from "./relations.ts";
 import { modelInput, modelRecord } from "./schema.ts";
 import type { KnowledgeModelInput, KnowledgeModelRecord, KnowledgeSystem } from "./schema.ts";
 
@@ -28,6 +38,7 @@ export interface KnowledgeModel {
   sources: KnowledgeSource[];
   components: KnowledgeComponent[];
   facts: KnowledgeFact[];
+  relations: KnowledgeRelation[];
 }
 
 function normalize(data: KnowledgeModelInput): KnowledgeModelInput {
@@ -37,17 +48,12 @@ function normalize(data: KnowledgeModelInput): KnowledgeModelInput {
     }
   }
   for (const fact of data.facts) {
+    if (fact.relation === undefined) {
+      delete fact.relation;
+    }
+    candidatesOf(fact).sort((left, right) => compare(componentKey(left), componentKey(right)));
     if (fact.evidence) {
-      const { locator, method } = fact.evidence;
-      if (locator.range === undefined) {
-        delete locator.range;
-      }
-      if (locator.pointer === undefined) {
-        delete locator.pointer;
-      }
-      if (method.kind === "inferred") {
-        method.inputs.sort((left, right) => compare(factKey(left), factKey(right)));
-      }
+      fact.evidence = normalizeEvidence(fact.evidence);
     } else {
       delete fact.evidence;
     }
@@ -60,7 +66,8 @@ function normalize(data: KnowledgeModelInput): KnowledgeModelInput {
 }
 
 function materialize(digest: Digest, record: KnowledgeModelRecord): KnowledgeModel {
-  const { system } = record.data;
+  const { schemaVersion, versionId, data } = record;
+  const { system } = data;
   const sources = record.data.sources.map((source): KnowledgeSource => {
     const id = identify(digest, "source", system, source.key);
 
@@ -86,6 +93,7 @@ function materialize(digest: Digest, record: KnowledgeModelRecord): KnowledgeMod
     const target = fact.target && resolve(componentIndex, componentKey(fact.target));
     const origin = resolve(sourceIndex, fact.origin.sourceKey);
     checkEvidence(fact, origin);
+    const candidates = checkRelation(fact, subject, target, componentIndex, sourceIndex);
     if (fact.evidence?.status === "active" && (resolve(sourceIndex, subject.sourceKey).status === "withdrawn"
       || (target && resolve(sourceIndex, target.sourceKey).status === "withdrawn"))) {
       throw new VisorError("invalid-input");
@@ -94,7 +102,12 @@ function materialize(digest: Digest, record: KnowledgeModelRecord): KnowledgeMod
     const targetVersion = target?.versionId ?? null;
 
     const inputs = dependencies(fact).map((ref) => resolve(materialized, factKey(ref)).versionId);
-    const versions = [subject.versionId, targetVersion, origin.versionId];
+    const versions = [
+      subject.versionId,
+      targetVersion,
+      origin.versionId,
+      ...candidates.map((candidate) => candidate.versionId),
+    ];
     materialized.set(factKey(fact), {
       ...fact,
       ...(fact.evidence && { conflicting: conflicting.has(fact) }),
@@ -106,8 +119,9 @@ function materialize(digest: Digest, record: KnowledgeModelRecord): KnowledgeMod
     });
   }
   const facts = record.data.facts.map((fact) => resolve(materialized, factKey(fact)));
+  const relations = collectRelations(digest, facts, componentIndex);
 
-  return { schemaVersion: record.schemaVersion, versionId: record.versionId, system, sources, components, facts };
+  return { schemaVersion, versionId, system, sources, components, facts, relations };
 }
 
 export function createKnowledgeModel(digest: Digest, input: KnowledgeModelInput): KnowledgeModelRecord {

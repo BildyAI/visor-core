@@ -1,5 +1,7 @@
 # Архитектура Visor Core
 
+План развития движка описан в [целевой архитектуре Visor](target-architecture.md).
+
 [Фасад](../src/index.ts) собирает библиотеку в `openVisor`. Единственный публичный путь пакета — `visor-core`. [Ядро](../src/core/scenarios.ts) и [контракт](../src/contract.ts) используют локальные модули и Zod. Файловая система, часы, генерация UUID, хеширование, TypeScript и YAML подключаются снаружи. Границы проверяют [правила импорта](../eslint/imports.js) и [ESLint](../eslint.config.js).
 
 ## Граница с Factory

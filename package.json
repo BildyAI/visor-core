@@ -28,7 +28,8 @@
     "build": "npm run tsc -- -p tsconfig.build.json",
     "check:package": "node tools/check-package.mjs",
     "test": "node --test test/*.test.ts",
-    "example": "node example/local.ts"
+    "example": "node example/local.ts",
+    "bench:vault": "node tools/benchmarks/run.ts"
   },
   "dependencies": {
     "ignore": "7.0.18",

@@ -15,6 +15,7 @@ try {
   assert.ok(files.includes("dist/index.js"));
   assert.ok(files.includes("dist/index.d.ts"));
   assert.ok(!files.includes("tools"), "В архив попали служебные утилиты");
+  assert.ok(!files.includes(join("docs", "benchmarks.md")), "В архив попал отчёт бенчмарка");
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   const runtime = [manifest.dependencies, manifest.optionalDependencies, manifest.peerDependencies];
   assert.doesNotMatch(JSON.stringify(runtime), /sqlite/iu);

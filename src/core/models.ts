@@ -105,9 +105,10 @@ export function register(ports: Ports, owner: string, snapshot: RepositorySnapsh
 
     return { value: { modelId: previous.id, revision } };
   }
-  const { modules, dependencies, tests } = ports.analyze(files);
+  const batch = ports.parseBatch?.(owner, vault);
+  const { modules, dependencies, tests } = ports.analyze(files, batch?.parse);
   const ids = new Set(modules.map(({ id }) => id));
-  const { mentions, ...knowledge } = ports.knowledge(files, ids, vault);
+  const { mentions, ...knowledge } = ports.knowledge(files, ids, vault, batch?.parse);
   const notes = mentions.filter(({ moduleId }) => ids.has(moduleId));
   const model = modelSchema.parse({ revision, fingerprint, modules, dependencies, tests, notes });
   const encoded = encode(owner, model, digest);
@@ -119,6 +120,7 @@ export function register(ports: Ports, owner: string, snapshot: RepositorySnapsh
     knowledge,
     indexHash: digest(index),
   };
+  batch?.save();
 
   return { value: { modelId: record.id, revision }, change: { kind: "models" as const, revision, record, index } };
 }

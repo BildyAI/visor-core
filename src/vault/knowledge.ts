@@ -1,32 +1,37 @@
 import { posix } from "node:path";
 
 import type { Model } from "../contract.ts";
-import type { ExtractKnowledge, SourceFiles } from "../core/ports.ts";
+import { parseDirectly } from "../core/ports.ts";
+import type { ExtractKnowledge, ParseFile, SourceFiles } from "../core/ports.ts";
 
 import { parseMarkdown } from "./markdown.ts";
 
+function parseLegacy(content: string) {
+  return content.split(/\r?\n/u).flatMap((line) => {
+    const references = [...line.matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)|\x60([^\x60]+)\x60/gu)]
+      .map(([, link, literal]) => ({ link, literal }));
+
+    return references.length ? [{ text: line.trim(), references }] : [];
+  });
+}
+
 // Порядок старых упоминаний входит в modelId v1.
-function extractNotes(files: SourceFiles, modules: Set<string>): Model["notes"] {
+function extractNotes(files: SourceFiles, modules: Set<string>, parse: ParseFile): Model["notes"] {
   const notes: Model["notes"] = [];
-  for (const { path, content } of files) {
-    if (!/\.md$/iu.test(path)) {
-      // eslint-disable-next-line no-continue -- Пропускаем исходники без создания копии списка файлов.
-      continue;
-    }
-    for (const line of content.split(/\r?\n/u)) {
-      const references = new Set<string>();
-      for (const match of line.matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)|\x60([^\x60]+)\x60/gu)) {
-        const [, link, literal] = match;
+  for (const { path, content } of files.filter((file) => /\.md$/iu.test(file.path))) {
+    for (const { text, references } of parse("legacy-markdown", content, () => parseLegacy(content))) {
+      const targets = new Set<string>();
+      for (const { link, literal } of references) {
         if (link) {
-          references.add(posix.join(posix.dirname(path), link));
+          targets.add(posix.join(posix.dirname(path), link));
         }
         if (literal) {
-          references.add(literal);
+          targets.add(literal);
         }
       }
-      for (const moduleId of references) {
+      for (const moduleId of targets) {
         if (modules.has(moduleId)) {
-          notes.push({ moduleId, path, text: line.trim() });
+          notes.push({ moduleId, path, text });
         }
       }
     }
@@ -35,11 +40,11 @@ function extractNotes(files: SourceFiles, modules: Set<string>): Model["notes"] 
   return notes;
 }
 
-export const knowledge: ExtractKnowledge = (files, modules, vault) => {
+export const knowledge: ExtractKnowledge = (files, modules, vault, parse = parseDirectly) => {
   if (vault) {
-    return parseMarkdown(files);
+    return parseMarkdown(files, parse);
   }
-  const mentions = extractNotes(files, modules);
+  const mentions = extractNotes(files, modules, parse);
 
   return {
     notes: [],

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { analyze } from "./analysis.ts";
+import { analyze, typescriptVersion } from "./analysis.ts";
 import type {
   ContextSnapshot,
   FindModules,
@@ -16,6 +16,7 @@ import type { SelectVaultPaths } from "./core/ports.ts";
 import { createVisor } from "./core/scenarios.ts";
 import type { DirectoryIndex, DirectoryInput, LinkQuery, Links, Note, VaultDiscoveryPolicy, VaultInput }
   from "./core/vault.ts";
+import { analysisCache } from "./disk/analysis-cache.ts";
 import { initialize } from "./disk/files.ts";
 import { graph, memory, search } from "./memory.ts";
 import { disk } from "./storage.ts";
@@ -23,6 +24,7 @@ import { vaultDirectory } from "./vault/directory.ts";
 import { localVaultDiscovery } from "./vault/discovery.ts";
 import { vaultFiles } from "./vault/files.ts";
 import { knowledge } from "./vault/knowledge.ts";
+import { yamlVersion } from "./vault/markdown.ts";
 
 export type {
   DirectoryIndex,
@@ -93,6 +95,8 @@ export function openVisor(filename: string, options?: VisorOptions): Visor {
     selectVaultPaths: (directory) => discover(directory).paths,
     knowledge,
     analyze,
+    // Увеличиваем номер при изменении сохраняемых результатов разбора.
+    ...(root && { parseBatch: analysisCache(root, digest, [1, typescriptVersion, yamlVersion]) }),
     graph,
     search,
     now: () => new Date().toISOString(),

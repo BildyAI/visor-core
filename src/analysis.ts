@@ -4,8 +4,10 @@ import ts from "typescript";
 
 import type { Model } from "./contract.ts";
 import type { Analyze } from "./core/ports.ts";
+import { parseDirectly } from "./core/ports.ts";
 
 const extensions = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
+export const typescriptVersion = ts.version;
 const replacements = new Map([
   [".js", [".ts", ".tsx"]],
   [".jsx", [".tsx"]],
@@ -21,7 +23,7 @@ function isTest(path: string): boolean {
   return /(?:^|\/)(?:__tests__|tests?)\/|\.(?:spec|test)\.[^.]+$/u.test(path);
 }
 
-function imports(path: string, content: string): Set<string> {
+function imports(path: string, content: string): string[] {
   const names = new Set<string>();
   const file = ts.createSourceFile(path, content, ts.ScriptTarget.Latest);
   function visit(node: ts.Node): void {
@@ -43,7 +45,7 @@ function imports(path: string, content: string): Set<string> {
   }
   visit(file);
 
-  return names;
+  return [...names];
 }
 
 function resolveImport(files: Set<string>, path: string, name: string): string | undefined {
@@ -65,14 +67,14 @@ function resolveImport(files: Set<string>, path: string, name: string): string |
   return candidates.find((candidate) => files.has(candidate));
 }
 
-export const analyze: Analyze = (files) => {
+export const analyze: Analyze = (files, parse = parseDirectly) => {
   const sources = files.filter((file) => isSource(file.path));
   const modules = new Set(sources.filter((file) => !isTest(file.path)).map((file) => file.path));
   const dependencies: Model["dependencies"] = [];
   const tests: Model["tests"] = [];
   for (const { path, content } of sources) {
     const targets = new Set<string>();
-    for (const name of imports(path, content)) {
+    for (const name of parse(posix.extname(path), content, () => imports(path, content))) {
       const target = resolveImport(modules, path, name);
       if (target && target !== path) {
         targets.add(target);

@@ -72,7 +72,7 @@ export default defineConfig(
   restrictPackages(["src/vault/ignore.ts"], "ignore|node:fs|node:path"),
   restrictPackages(["src/vault/tree.ts"], "node:crypto"),
   restrictPackages(["src/vault/knowledge.ts"], "node:path"),
-  restrictPackages(["src/vault/markdown.ts"], "node:path|yaml"),
+  restrictPackages(["src/vault/markdown.ts"], "node:path|yaml(?:/package[.]json)?"),
   restrictPackages(["src/index.ts"], "node:crypto"),
   { files: ["example/**/*.ts"], rules: { "no-console": "off" } },
   {

@@ -1,17 +1,20 @@
 import { posix } from "node:path";
 
 import { parseDocument, visit } from "yaml";
+import yaml from "yaml/package.json" with { type: "json" };
 
 import { VisorError } from "../contract.ts";
 import type { Model } from "../contract.ts";
-import type { SourceFiles } from "../core/ports.ts";
+import type { ParseFile, SourceFiles } from "../core/ports.ts";
 import { properties } from "../core/vault.ts";
 import type { Knowledge, Note } from "../core/vault.ts";
 
-function parseNote(path: string, content: string): Note {
+export const yamlVersion = yaml.version;
+
+function parseNote(content: string): Omit<Note, "path"> {
   const lines = content.replace(/^\uFEFF/u, "").split(/\r?\n/u);
   if (lines[0]?.trimEnd() !== "---") {
-    return { path, properties: {}, text: content };
+    return { properties: {}, text: content };
   }
   const end = lines.findIndex((line, index) => index > 0 && line.trimEnd() === "---");
   const header = lines.slice(1, end).join("\n");
@@ -36,7 +39,7 @@ function parseNote(path: string, content: string): Note {
     throw new VisorError("invalid-input");
   }
 
-  return { path, properties: data, text: lines.slice(end + 1).join("\n") };
+  return { properties: data, text: lines.slice(end + 1).join("\n") };
 }
 
 function resolver(paths: Set<string>) {
@@ -67,21 +70,41 @@ function resolver(paths: Set<string>) {
 
 const references = /\[\[([^\x5b\]\n|#]+)(?:[#|][^\]\n]*)?\]\]|\]\(([^)#]+)(?:#[^)]*)?\)|`([^`]+)`/gu;
 
-export function parseMarkdown(files: SourceFiles): Knowledge & { mentions: Model["notes"] } {
+function scan(line: string, text?: string) {
+  if (line.length > 16384) {
+    throw new VisorError("invalid-input");
+  }
+
+  return {
+    text,
+    targets: [...line.matchAll(references)].map(([, wiki, link, literal]) => ({
+      literal,
+      wiki: wiki !== undefined,
+      target: (wiki ?? link ?? "").trim().replaceAll("%20", " "),
+    })),
+  };
+}
+
+function parseDocumentFacts(content: string) {
+  const note = parseNote(content);
+  const metadata = Object.values(note.properties).flat()
+    .filter((value) => typeof value === "string").map((value) => scan(value));
+  const prose = note.text.split(/\r?\n/u).map((line) => scan(line, line.trim()));
+
+  return { note, lines: [...metadata, ...prose].filter(({ targets }) => targets.length) };
+}
+
+export function parseMarkdown(files: SourceFiles, parse: ParseFile): Knowledge & { mentions: Model["notes"] } {
   const paths = new Set(files.map(({ path }) => path));
   const resolve = resolver(paths);
   const ids = new Set<string>();
   const mentions: Model["notes"] = [];
   const result: Knowledge = { notes: [], links: [], broken: [] };
 
-  function scan(path: string, line: string, prose: boolean) {
-    if (line.length > 16384) {
-      throw new VisorError("invalid-input");
-    }
+  function resolveLine(path: string, { targets, text }: ReturnType<typeof scan>) {
     const hits = new Set<string>();
-    for (const [, wiki, link, literal] of line.matchAll(references)) {
-      const target = (wiki ?? link ?? "").trim().replaceAll("%20", " ");
-      const to = literal ? paths.has(literal) && literal : resolve(path, target, wiki !== undefined);
+    for (const { wiki, target, literal } of targets) {
+      const to = literal ? paths.has(literal) && literal : resolve(path, target, wiki);
       if (to) {
         hits.add(to);
       } else if (!literal && target && !/^[a-z]+:|^\/\//iu.test(target)) {
@@ -90,8 +113,8 @@ export function parseMarkdown(files: SourceFiles): Knowledge & { mentions: Model
     }
     for (const to of hits) {
       result.links.push({ from: path, to, kind: "link" });
-      if (prose) {
-        mentions.push({ moduleId: to, path, text: line.trim() });
+      if (text !== undefined) {
+        mentions.push({ moduleId: to, path, text });
       }
     }
   }
@@ -99,7 +122,7 @@ export function parseMarkdown(files: SourceFiles): Knowledge & { mentions: Model
   try {
     for (const { path, content } of files) {
       if (/\.md$/iu.test(path)) {
-        const note = parseNote(path, content);
+        const { note, lines } = parse("vault-markdown", content, () => parseDocumentFacts(content));
         const { id } = note.properties;
         if (typeof id === "string") {
           if (ids.has(id)) {
@@ -107,14 +130,9 @@ export function parseMarkdown(files: SourceFiles): Knowledge & { mentions: Model
           }
           ids.add(id);
         }
-        result.notes.push(note);
-        for (const value of Object.values(note.properties).flat()) {
-          if (typeof value === "string") {
-            scan(path, value, false);
-          }
-        }
-        for (const line of note.text.split(/\r?\n/u)) {
-          scan(path, line, true);
+        result.notes.push({ path, ...note });
+        for (const line of lines) {
+          resolveLine(path, line);
         }
       }
     }

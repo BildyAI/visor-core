@@ -84,8 +84,8 @@ export function writeText(path: string, text: string) {
   writeFileSync(path, text, { mode: 0o600, flag: "wx", flush: true });
 }
 
-export function diskCache(root: string): Cache {
-  const folder = join(root, "cache");
+export function diskCache(root: string, name = "cache"): Cache {
+  const folder = join(root, name);
   function target(key: string) {
     directory(root);
     directory(folder, true);

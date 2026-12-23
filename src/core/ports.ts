@@ -3,7 +3,10 @@ import type { Model, Module, RepositorySnapshot, Request, Revision, VisorError }
 import type { DirectoryInput, IndexData, Knowledge, Links, Note, VaultInput, VaultSelection } from "./vault.ts";
 
 export type SourceFiles = readonly Readonly<RepositorySnapshot["files"][number]>[];
-export type Analyze = (files: SourceFiles) => Pick<Model, "modules" | "dependencies" | "tests">;
+export type ParseFile = <T>(kind: string, content: string, parse: () => T) => T;
+export const parseDirectly: ParseFile = (_kind, _content, parse) => parse();
+export type ParseBatch = (owner: string, vault: boolean) => { parse: ParseFile; save(): void };
+export type Analyze = (files: SourceFiles, parse?: ParseFile) => Pick<Model, "modules" | "dependencies" | "tests">;
 export type LoadFiles = (input: VaultInput) => RepositorySnapshot;
 export type SelectVaultPaths = (root: string) => string[];
 export type LoadDirectory = (input: DirectoryInput) => {
@@ -15,6 +18,7 @@ export type ExtractKnowledge = (
   files: SourceFiles,
   modules: Set<string>,
   vault: boolean,
+  parse?: ParseFile,
 ) => Knowledge & { mentions: Model["notes"] };
 
 export interface StoredRecord {
@@ -80,6 +84,7 @@ export interface Ports extends Persistence {
   loadDirectory: LoadDirectory;
   selectVaultPaths: SelectVaultPaths;
   analyze: Analyze;
+  parseBatch?: ParseBatch;
   knowledge: ExtractKnowledge;
   graph: Graph;
   search: Search;

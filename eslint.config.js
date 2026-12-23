@@ -77,6 +77,11 @@ export default defineConfig(
   restrictPackages(["src/index.ts"], "node:crypto"),
   { files: ["example/**/*.ts"], rules: { "no-console": "off" } },
   {
+    // До сборки пакета нет. check:package проверяет импорт из установленного архива.
+    files: ["example/consumer.mjs"],
+    rules: { "import-x/no-unresolved": ["error", { ignore: ["^visor-core$"] }] },
+  },
+  {
     files: ["package.json", "tsconfig*.json"],
     extends: [jsonc.configs["recommended-with-json"]],
     plugins: { "@stylistic": stylistic },

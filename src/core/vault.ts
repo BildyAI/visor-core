@@ -4,10 +4,12 @@ import { pathSchema, resource, revisionSchema, VisorError } from "../contract.ts
 
 export const vaultReadLimits = { maxFiles: 2048, maxFileBytes: 1024 * 1024, maxTotalBytes: 16 * 1024 * 1024 };
 
-export const vaultSchema = z.strictObject({
+export const directorySchema = z.strictObject({
   root: z.string().min(1),
   repository: resource,
   ref: z.string().min(1).refine((ref) => ref.trim() !== "" && !ref.includes("\0")),
+});
+export const vaultSchema = directorySchema.extend({
   paths: z.array(pathSchema).min(1).max(vaultReadLimits.maxFiles)
     .refine((paths) => new Set(paths).size === paths.length),
 });
@@ -33,6 +35,17 @@ export const indexSchema = z.strictObject({
   notes: z.array(z.string()),
 });
 export type VaultInput = z.infer<typeof vaultSchema>;
+export type DirectoryInput = z.infer<typeof directorySchema>;
+export interface VaultSelection {
+  readonly paths: readonly string[];
+  readonly totalBytes: number;
+  readonly visitedEntries: number;
+}
+export interface DirectoryIndex {
+  readonly modelId: string;
+  readonly revision: z.infer<typeof revisionSchema>;
+  readonly selection: VaultSelection;
+}
 export type LinkQuery = z.infer<typeof linkQuery>;
 export type Note = z.infer<typeof noteSchema>;
 export type Knowledge = z.infer<typeof knowledgeSchema>;

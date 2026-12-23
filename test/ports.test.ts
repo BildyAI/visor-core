@@ -36,6 +36,7 @@ function setup() {
     cache: { read: () => undefined, write: () => undefined },
     selectVaultPaths: () => [],
     loadFiles: () => snapshot,
+    loadDirectory: () => ({ snapshot, selection: { paths: [], totalBytes: 0, visitedEntries: 0 }, confirm() {} }),
     knowledge: () => ({ notes: [], links: [], broken: [], mentions: [] }),
     graph: () => () => ({ incoming: [], outgoing: [], broken: [] }),
     search: (_, model) => ({ modules: () => model.modules, notes: () => [] }),
@@ -64,9 +65,8 @@ await test("Сценарии принимают другой анализато�
   const { visor, audit, closed } = setup();
   const { modelId } = visor.index(scope, snapshot);
   const { modules } = visor.findModules(scope, { revision, query: ".demo" });
-  const moduleIds = modules.map(({ id }) => id);
-  assert.deepEqual(moduleIds, ["a.demo", "z.demo"]);
-  const result = visor.getContext(scope, { modelId, revision, moduleIds, include: [] });
+  assert.deepEqual(modules.map(({ id }) => id), ["a.demo", "z.demo"]);
+  const result = visor.getContext(scope, { modelId, revision, moduleIds: ["a.demo", "z.demo"], include: [] });
   assert.equal(result.generatedAt, time);
   assert.match(modelId, /^ключ-/u);
   assert.match(result.contextId, /^ключ-/u);

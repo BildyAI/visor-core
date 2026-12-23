@@ -46,6 +46,18 @@ export interface DirectoryIndex {
   readonly revision: z.infer<typeof revisionSchema>;
   readonly selection: VaultSelection;
 }
+export interface VaultWatchOptions {
+  debounceMs?: number;
+  reconcileMs?: number;
+}
+export interface VaultWatchListener {
+  onIndex?(result: DirectoryIndex): void;
+  onError?(error: VisorError): void;
+}
+export interface VaultWatch {
+  readonly initial: DirectoryIndex;
+  stop(): void;
+}
 export type LinkQuery = z.infer<typeof linkQuery>;
 export type Note = z.infer<typeof noteSchema>;
 export type Knowledge = z.infer<typeof knowledgeSchema>;

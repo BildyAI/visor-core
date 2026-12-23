@@ -69,6 +69,7 @@ export default defineConfig(
   restrictPackages(["src/storage.ts", "src/disk/*.ts"], "zod|node:fs|node:path|node:crypto"),
   restrictPackages(["src/vault/files.ts"], "node:fs|node:path"),
   restrictPackages(["src/vault/discovery.ts"], "node:fs|node:path"),
+  restrictPackages(["src/vault/watch-directories.ts"], "node:fs"),
   restrictPackages(["src/vault/ignore.ts"], "ignore|node:fs|node:path"),
   restrictPackages(["src/vault/tree.ts"], "node:crypto"),
   restrictPackages(["src/vault/knowledge.ts"], "node:path"),

@@ -6,7 +6,7 @@ import { pathSchema, VisorError } from "../contract.ts";
 import { VaultDiscoveryLimitError, vaultReadLimits } from "../core/vault.ts";
 import type { VaultDiscoveryLimits, VaultDiscoveryPolicy } from "../core/vault.ts";
 
-import { stampOf, vaultRoot } from "./files.ts";
+import { directoryId, stampOf, vaultRoot } from "./files.ts";
 import { ignoredByGit, ignoreLayer } from "./ignore.ts";
 import type { IgnoreLayer } from "./ignore.ts";
 import { excludedVaultSegment, sensitiveVaultName, vaultExtension } from "./policy.ts";
@@ -58,6 +58,7 @@ export function localVaultDiscovery(
     }
 
     const paths: string[] = [];
+    const directories = new Map<string, string>();
     const stamps = new Map<string, string | undefined>();
     function observe(filename: string) {
       const stat = lstatSync(filename, { bigint: true, throwIfNoEntry: false });
@@ -107,9 +108,11 @@ export function localVaultDiscovery(
       for (let next = stack.pop(); next; next = stack.pop()) {
         const { prefix, depth, layers } = next;
         const directory = resolve(root, prefix);
-        if (!observe(directory)?.isDirectory() || realpathSync.native(directory) !== directory) {
+        const id = directoryId(observe(directory));
+        if (id === undefined || realpathSync.native(directory) !== directory) {
           throw new VisorError("invalid-input");
         }
+        directories.set(directory, id);
         const filename = join(directory, ".gitignore");
         const budget = limits.maxIgnoreBytes - ignoreBytes;
         const rules = ignoreLayer(filename, prefix, observe(filename), budget, limits.maxIgnoreBytes);
@@ -130,6 +133,6 @@ export function localVaultDiscovery(
       throw error instanceof VisorError ? error : new VisorError("invalid-input");
     }
 
-    return { paths: paths.sort(), totalBytes, visitedEntries: entries, stamps };
+    return { paths: paths.sort(), totalBytes, visitedEntries: entries, stamps, directories };
   };
 }

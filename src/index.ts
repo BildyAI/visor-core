@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import { analyze, typescriptVersion } from "./analysis.ts";
+import { VisorError } from "./contract.ts";
 import type {
   ContextSnapshot,
   FindModules,
@@ -14,8 +15,18 @@ import type {
 } from "./contract.ts";
 import type { ParseBatch, SelectVaultPaths } from "./core/ports.ts";
 import { createVisor } from "./core/scenarios.ts";
-import type { DirectoryIndex, DirectoryInput, LinkQuery, Links, Note, VaultDiscoveryPolicy, VaultInput }
-  from "./core/vault.ts";
+import type {
+  DirectoryIndex,
+  DirectoryInput,
+  LinkQuery,
+  Links,
+  Note,
+  VaultDiscoveryPolicy,
+  VaultInput,
+  VaultWatch,
+  VaultWatchListener,
+  VaultWatchOptions,
+} from "./core/vault.ts";
 import { analysisCache } from "./disk/analysis-cache.ts";
 import { initialize } from "./disk/files.ts";
 import { graph, memory, search } from "./memory.ts";
@@ -25,6 +36,7 @@ import { localVaultDiscovery } from "./vault/discovery.ts";
 import { vaultFiles } from "./vault/files.ts";
 import { knowledge } from "./vault/knowledge.ts";
 import { yamlVersion } from "./vault/markdown.ts";
+import { watchIntervals, watchVault } from "./vault/watch.ts";
 
 export type {
   DirectoryIndex,
@@ -34,6 +46,9 @@ export type {
   Note,
   VaultInput,
   VaultSelection,
+  VaultWatch,
+  VaultWatchListener,
+  VaultWatchOptions,
 } from "./core/vault.ts";
 export type { SelectVaultPaths } from "./core/ports.ts";
 export { VaultDiscoveryLimitError } from "./core/vault.ts";
@@ -73,9 +88,15 @@ export interface Visor {
 
 export interface VisorOptions {
   vaultDiscovery?: VaultDiscoveryPolicy;
+  vaultWatch?: VaultWatchOptions;
 }
 
-export function openVisor(filename: string, options?: VisorOptions): Visor {
+export interface LocalVisor extends Visor {
+  watchVault(scope: Scope, input: DirectoryInput, listener?: VaultWatchListener): VaultWatch;
+}
+
+export function openVisor(filename: string, options?: VisorOptions): LocalVisor {
+  const intervals = options?.vaultWatch && watchIntervals(options.vaultWatch);
   const digest = (text: string) => createHash("sha256").update(text).digest("hex");
   const root = filename === ":memory:" ? undefined : initialize(filename);
   const discover = localVaultDiscovery(options?.vaultDiscovery ?? { allowedRoots: [] }, root);
@@ -84,11 +105,13 @@ export function openVisor(filename: string, options?: VisorOptions): Visor {
   // Увеличиваем номер при изменении сохраняемых результатов разбора.
   let batches: ParseBatch | undefined = analysisCache(root, digest, [1, typescriptVersion, yamlVersion]);
   let closed = false;
+  let stopWatching: (() => void) | undefined;
 
-  return createVisor({
+  const visor = createVisor({
     ...persistence,
     close() {
       closed = true;
+      stopWatching?.();
       batches = undefined;
       persistence.close();
     },
@@ -105,4 +128,26 @@ export function openVisor(filename: string, options?: VisorOptions): Visor {
     requestId: randomUUID,
     digest,
   });
+
+  return {
+    ...visor,
+    watchVault(scope, input, listener = {}) {
+      if (closed || stopWatching) {
+        throw new VisorError("temporarily-unavailable");
+      }
+      if (!intervals) {
+        throw new VisorError("unsupported-capability");
+      }
+      const session = watchVault(scope, input, listener, intervals, discover, visor.indexDirectory);
+      function stop() {
+        if (stopWatching === stop) {
+          stopWatching = undefined;
+          session.stop();
+        }
+      }
+      stopWatching = stop;
+
+      return { initial: session.initial, stop };
+    },
+  };
 }

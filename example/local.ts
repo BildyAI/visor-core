@@ -21,11 +21,13 @@ const directory = mkdtempSync(join(realpathSync.native(tmpdir()), "visor-"));
 const root = join(directory, "shop");
 const state = join(directory, "state");
 const files = [
+  [".gitignore", "notes/draft.md\n"],
   ["src/price.ts", "export const price = 100"],
   ["src/cart.ts", "import { price } from './price.js'; export const total = price * 2"],
   ["test/cart.ts", "import { total } from '../src/cart'; if (total !== 200) throw Error()"],
   ["notes/cart.md", "---\nid: shop-cart\nstatus: принято\n---\nРасчёт [[src/cart.ts|корзины]]. См. [[price]]."],
   ["notes/price.md", "[Цена](../src/price.ts) задана в копейках."],
+  ["notes/draft.md", "Черновик заметки."],
 ] as const;
 
 try {
@@ -37,8 +39,7 @@ try {
   }
 
   const visor = openVisor(state, { vaultDiscovery: { allowedRoots: [root] } });
-  const paths = visor.selectVaultPaths(root);
-  const { revision, modelId } = visor.indexVault(scope, { root, repository, ref: "local", paths });
+  const { revision, modelId, selection } = visor.indexDirectory(scope, { root, repository, ref: "local" });
   const { modules } = visor.findModules(scope, { revision, query: "cart" });
   const snapshot = visor.getContext(scope, {
     revision,
@@ -47,6 +48,7 @@ try {
     include: ["dependencies", "tests", "architecture"],
   });
   console.log("Дерево", revision.sha);
+  console.log("Отбор", selection);
   console.log("Модули", modules);
   console.log("Зависимости", snapshot.dependencies);
   console.log("Тесты", snapshot.tests);

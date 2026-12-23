@@ -1,11 +1,16 @@
 import type { Model, Module, RepositorySnapshot, Request, Revision, VisorError } from "../contract.ts";
 
-import type { IndexData, Knowledge, Links, Note, VaultInput } from "./vault.ts";
+import type { DirectoryInput, IndexData, Knowledge, Links, Note, VaultInput, VaultSelection } from "./vault.ts";
 
 export type SourceFiles = readonly Readonly<RepositorySnapshot["files"][number]>[];
 export type Analyze = (files: SourceFiles) => Pick<Model, "modules" | "dependencies" | "tests">;
 export type LoadFiles = (input: VaultInput) => RepositorySnapshot;
 export type SelectVaultPaths = (root: string) => string[];
+export type LoadDirectory = (input: DirectoryInput) => {
+  snapshot: RepositorySnapshot;
+  selection: VaultSelection;
+  confirm(): void;
+};
 export type ExtractKnowledge = (
   files: SourceFiles,
   modules: Set<string>,
@@ -28,7 +33,7 @@ export interface AuditEntry {
   time: string;
   subject: string;
   owner: string;
-  method: Request["method"] | "index" | "indexVault" | "links" | "findNotes";
+  method: Request["method"] | "index" | "indexVault" | "indexDirectory" | "links" | "findNotes";
   requestId: string;
   outcome: "ok" | VisorError["code"];
 }
@@ -72,6 +77,7 @@ export interface Persistence {
 export interface Ports extends Persistence {
   active: () => boolean;
   loadFiles: LoadFiles;
+  loadDirectory: LoadDirectory;
   selectVaultPaths: SelectVaultPaths;
   analyze: Analyze;
   knowledge: ExtractKnowledge;

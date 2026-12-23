@@ -16,7 +16,7 @@ const successSchema = z.strictObject({
     time: z.iso.datetime(),
     subject: z.string().min(1),
     owner: z.string(),
-    method: z.enum(["index", "indexVault", "visor.getContext", "import"]),
+    method: z.enum(["index", "indexVault", "indexDirectory", "visor.getContext", "import"]),
     requestId: z.string().min(1),
     outcome: z.literal("ok"),
   }),

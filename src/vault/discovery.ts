@@ -3,10 +3,10 @@ import type { Dirent } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 
 import { pathSchema, VisorError } from "../contract.ts";
-import type { SelectVaultPaths } from "../core/ports.ts";
 import { VaultDiscoveryLimitError, vaultReadLimits } from "../core/vault.ts";
 import type { VaultDiscoveryLimits, VaultDiscoveryPolicy } from "../core/vault.ts";
 
+import { stampOf, vaultRoot } from "./files.ts";
 import { ignoredByGit, ignoreLayer } from "./ignore.ts";
 import type { IgnoreLayer } from "./ignore.ts";
 import { excludedVaultSegment, sensitiveVaultName, vaultExtension } from "./policy.ts";
@@ -42,7 +42,7 @@ function bounds(overrides: VaultDiscoveryPolicy["limits"]) {
 export function localVaultDiscovery(
   { allowedRoots, excludePaths = [], limits: overrides }: VaultDiscoveryPolicy,
   storage?: string,
-): SelectVaultPaths {
+) {
   const limits = bounds(overrides);
   const allowed = new Set(allowedRoots);
   const excluded = new Set(excludePaths);
@@ -50,7 +50,7 @@ export function localVaultDiscovery(
     throw new VisorError("invalid-input");
   }
 
-  return (root) => {
+  return (root: string, indexing = false) => {
     function check(limit: keyof VaultDiscoveryLimits, value: number) {
       if (value > limits[limit]) {
         throw new VaultDiscoveryLimitError(limit, limits[limit]);
@@ -58,6 +58,13 @@ export function localVaultDiscovery(
     }
 
     const paths: string[] = [];
+    const stamps = new Map<string, string | undefined>();
+    function observe(filename: string) {
+      const stat = lstatSync(filename, { bigint: true, throwIfNoEntry: false });
+      stamps.set(filename, stampOf(stat));
+
+      return stat;
+    }
     let entries = 0;
     let totalBytes = 0;
     let ignoreBytes = 0;
@@ -74,11 +81,15 @@ export function localVaultDiscovery(
         stack.push({ prefix: `${path}/`, depth: depth + 1, layers });
       }
       if (entry.isFile() && vaultExtension.test(path) && !ignoredByGit(layers, path, false)) {
-        const stat = lstatSync(filename);
-        if (stat.isFile() && stat.nlink === 1 && realpathSync.native(filename) === filename) {
+        const stat = observe(filename);
+        if (!stat) {
+          throw new VisorError("invalid-input");
+        }
+        if (stat.isFile() && stat.nlink === 1n && realpathSync.native(filename) === filename) {
+          const size = Number(stat.size);
           check("maxFiles", paths.length + 1);
-          check("maxFileBytes", stat.size);
-          totalBytes += stat.size;
+          check("maxFileBytes", size);
+          totalBytes += size;
           check("maxTotalBytes", totalBytes);
           paths.push(path);
         }
@@ -90,13 +101,18 @@ export function localVaultDiscovery(
         || (storage && (root === storage || root.startsWith(storage + sep)))) {
         throw new VisorError("invalid-input");
       }
+      if (indexing) {
+        vaultRoot(root, storage);
+      }
       for (let next = stack.pop(); next; next = stack.pop()) {
         const { prefix, depth, layers } = next;
         const directory = resolve(root, prefix);
-        if (!lstatSync(directory).isDirectory() || realpathSync.native(directory) !== directory) {
+        if (!observe(directory)?.isDirectory() || realpathSync.native(directory) !== directory) {
           throw new VisorError("invalid-input");
         }
-        const rules = ignoreLayer(directory, prefix, limits.maxIgnoreBytes - ignoreBytes, limits.maxIgnoreBytes);
+        const filename = join(directory, ".gitignore");
+        const budget = limits.maxIgnoreBytes - ignoreBytes;
+        const rules = ignoreLayer(filename, prefix, observe(filename), budget, limits.maxIgnoreBytes);
         ignoreBytes += rules?.bytes ?? 0;
         const current = { prefix, depth, layers: rules ? [...layers, rules.layer] : layers };
         const handle = opendirSync(directory);
@@ -114,6 +130,6 @@ export function localVaultDiscovery(
       throw error instanceof VisorError ? error : new VisorError("invalid-input");
     }
 
-    return paths.sort();
+    return { paths: paths.sort(), totalBytes, visitedEntries: entries, stamps };
   };
 }

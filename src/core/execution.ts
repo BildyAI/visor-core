@@ -23,6 +23,7 @@ const rights = {
   ...permissions,
   index: "model.write",
   indexVault: "model.write",
+  indexDirectory: "model.write",
   links: "context.read",
   findNotes: "context.read",
 } as const;

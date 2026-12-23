@@ -6,7 +6,6 @@ import {
   permissions,
   read,
   requestSchema,
-  sameResource,
   snapshotSchema,
   validate,
   VisorError,
@@ -24,11 +23,12 @@ import type {
 
 import { selectContext } from "./context.ts";
 import { failure, invoke } from "./execution.ts";
+import { vaultIndexing } from "./indexing.ts";
 import { modelQueries, register } from "./models.ts";
 import type { Ports, StoredRecord } from "./ports.ts";
 import { decodeContext, encode } from "./records.ts";
-import { linkQuery, vaultSchema } from "./vault.ts";
-import type { LinkQuery, VaultInput } from "./vault.ts";
+import { linkQuery } from "./vault.ts";
+import type { LinkQuery } from "./vault.ts";
 
 export function createVisor(ports: Ports) {
   const load = modelQueries(ports);
@@ -50,21 +50,6 @@ export function createVisor(ports: Ports) {
     }
 
     return ports.selectVaultPaths(root);
-  }
-
-  function indexVault(scope: Scope, input: VaultInput) {
-    const source = validate(vaultSchema, input);
-    let snapshot: RepositorySnapshot | undefined;
-
-    return invoke(ports, scope, source.repository, "indexVault", ports.requestId(), (owner) => {
-      snapshot ??= validate(snapshotSchema, ports.loadFiles(source));
-      if (!sameResource(snapshot.revision.repository, source.repository)
-        || snapshot.revision.ref !== source.ref) {
-        throw new VisorError("stale-revision");
-      }
-
-      return register(ports, owner, snapshot, true);
-    });
   }
 
   function findModules(scope: Scope, input: FindModules, requestId = ports.requestId()): ModuleList {
@@ -164,7 +149,7 @@ export function createVisor(ports: Ports) {
 
   return {
     index,
-    indexVault,
+    ...vaultIndexing(ports),
     selectVaultPaths,
     findModules,
     findNotes,

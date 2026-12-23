@@ -35,4 +35,5 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run example
-      - run: npm run check:package
+      - name: Verify tarball and external consumer across restarts
+        run: npm run check:package

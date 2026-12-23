@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import fs, { readFileSync, readdirSync, rmSync } from "node:fs";
+import fs, { fstatSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -8,6 +8,41 @@ import { openVisor } from "../src/index.ts";
 
 import { indexed, revision, scope, selection, snapshot, storePath } from "./fixture.ts";
 import { commits, events, record } from "./history.ts";
+
+await test("Инициализация повторно синхронизирует родителей до публикации маркера", (t) => {
+  const base = storePath(t);
+  const ancestor = join(base, "first");
+  const parent = join(ancestor, "second");
+  const state = join(parent, "state");
+  const expected = [parent, ancestor, base];
+  const synced: string[] = [];
+  let interrupted = false;
+  const sync = fs.fsyncSync;
+  const fault = t.mock.method(fs, "fsyncSync", (fd: number) => {
+    const inode = fstatSync(fd).ino;
+    const path = expected.find((candidate) => statSync(candidate).ino === inode);
+    if (path === base && !interrupted) {
+      interrupted = true;
+      throw new Error("Нет подтверждения родительского каталога");
+    }
+    sync(fd);
+    if (path) {
+      synced.push(path);
+    }
+  });
+  syncBuiltinESMExports();
+  try {
+    assert.throws(() => openVisor(state), { message: "Нет подтверждения родительского каталога" });
+    assert.equal(fs.existsSync(join(state, "format-v1")), false);
+    assert.deepEqual(synced, [parent, ancestor]);
+    synced.length = 0;
+    openVisor(state).close();
+    assert.deepEqual(synced.slice(0, expected.length), expected);
+  } finally {
+    fault.mock.restore();
+    syncBuiltinESMExports();
+  }
+});
 
 await test("Сбой после публикации оставляет одну видимую пару записи и аудита", (t) => {
   const state = storePath(t);

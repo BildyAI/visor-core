@@ -8,6 +8,8 @@ import type { SourceFiles } from "../core/ports.ts";
 import { properties } from "../core/vault.ts";
 import type { Knowledge, Note } from "../core/vault.ts";
 
+import { references } from "./references.ts";
+
 function parseNote(path: string, content: string): Note {
   const lines = content.replace(/^\uFEFF/u, "").split(/\r?\n/u);
   if (lines[0]?.trimEnd() !== "---") {
@@ -65,8 +67,6 @@ function resolver(paths: Set<string>) {
   };
 }
 
-const references = /\[\[([^\x5b\]\n|#]+)(?:[#|][^\]\n]*)?\]\]|\]\(([^)#]+)(?:#[^)]*)?\)|`([^`]+)`/gu;
-
 export function parseMarkdown(files: SourceFiles): Knowledge & { mentions: Model["notes"] } {
   const paths = new Set(files.map(({ path }) => path));
   const resolve = resolver(paths);
@@ -79,7 +79,7 @@ export function parseMarkdown(files: SourceFiles): Knowledge & { mentions: Model
       throw new VisorError("invalid-input");
     }
     const hits = new Set<string>();
-    for (const [, wiki, link, literal] of line.matchAll(references)) {
+    for (const [, wiki, link, literal] of references(line)) {
       const target = (wiki ?? link ?? "").trim().replaceAll("%20", " ");
       const to = literal ? paths.has(literal) && literal : resolve(path, target, wiki !== undefined);
       if (to) {

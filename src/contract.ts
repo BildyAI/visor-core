@@ -6,8 +6,7 @@ const origin = z.string().refine((value) => {
 
   return url !== null && ["http:", "https:"].includes(url.protocol) && url.origin === value;
 });
-export const pathSchema = id.refine((value) =>
-  !/[\\:\p{Cc}]/u.test(value)
+export const pathSchema = id.refine((value) => !/[\\:\p{Cc}]/u.test(value)
   && value.split("/").every((segment) => segment !== "" && segment !== "." && segment !== ".."));
 export const resource = z.strictObject({
   provider: id,
@@ -53,7 +52,8 @@ export const permissions = {
   "visor.readContext": "context.read",
 } as const;
 
-const component = z.strictObject({ id, name: id, paths: z.array(pathSchema).min(1) });
+const name = z.string().min(1).refine((value) => !value.includes("\0"));
+const component = z.strictObject({ id, name, paths: z.array(pathSchema).min(1) });
 const dependency = z.strictObject({ from: id, to: id });
 export const modelSchema = z.strictObject({
   revision: revisionSchema,

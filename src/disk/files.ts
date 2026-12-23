@@ -54,9 +54,23 @@ export function initialize(filename: string) {
     directory(join(history, name), fresh);
   }
   syncDirectory(history);
+  if (fresh) {
+    // Путь мог остаться видимым после прерванной или параллельной инициализации.
+    let current = root;
+    for (;;) {
+      syncDirectory(current);
+      const parent = dirname(current);
+      if (parent === current) {
+        break;
+      }
+      current = parent;
+    }
+  }
   directory(marker, fresh);
   syncDirectory(root);
-  syncDirectory(dirname(root));
+  if (!fresh) {
+    syncDirectory(dirname(root));
+  }
 
   return root;
 }

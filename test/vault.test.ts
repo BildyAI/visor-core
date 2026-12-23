@@ -19,6 +19,25 @@ function setup(t: TestContext) {
   return { root, visor, load, source };
 }
 
+await test("Незакрытые конструкции не замедляют поиск и не поглощают соседние ссылки", (t) => {
+  const { root, visor, load } = setup(t);
+  const malformed = ["](".repeat(8000), "[[a|".repeat(4000), `${"[[a#".repeat(4000)}]`];
+  const prose = "[[[one|alias [x]] [text](two#anchor) `three.md` [[one]] [[missing]]";
+  const header = "---\nrefs: |-\n  [[unclosed|\n  [[property]]\n---\n";
+  const content = header + [...Array.from({ length: 20 }, () => malformed).flat(), prose].join("\n");
+  const paths = ["one.md", "two.md", "three.md", "property.md"];
+  for (const path of paths) {
+    writeFileSync(join(root, path), "");
+  }
+  writeFileSync(join(root, "note.md"), content);
+  const start = performance.now();
+  const { revision } = load("note.md", ...paths);
+  assert.ok(performance.now() - start < 2000, "Поиск по незакрытым конструкциям занял больше двух секунд");
+  const { outgoing, broken } = visor.links(scope, { revision, path: "note.md" });
+  assert.deepEqual(outgoing.map(({ to }) => to), ["property.md", "one.md", "two.md", "three.md"]);
+  assert.deepEqual(broken, ["missing"]);
+});
+
 await test("SHA выбранного дерева совпадает с Git, правка файла не наследует прежнюю ревизию", (t) => {
   const { root, visor, load, source } = setup(t);
   writeFileSync(join(root, "a.md"), "Привет\n");

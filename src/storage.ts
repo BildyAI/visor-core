@@ -1,12 +1,12 @@
 import { lstatSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { z } from "zod";
 
 import type { ModelRecord, Persistence, Ports } from "./core/ports.ts";
 import { knowledgeSchema } from "./core/vault.ts";
 import { journal } from "./disk/commit.ts";
-import { directory, diskCache, signature } from "./disk/files.ts";
+import { directory, diskCache, signature, syncDirectory } from "./disk/files.ts";
 
 const saved = z.strictObject({ id: z.string(), body: z.string() });
 const receipt = saved.extend({
@@ -26,6 +26,7 @@ export function disk(root: string, digest: Ports["digest"]): Persistence {
       return undefined;
     }
     directory(path);
+    syncDirectory(dirname(path));
 
     return path;
   }

@@ -14,6 +14,21 @@ await test("Поиск выделяет модули исходников и у�
   assert.deepEqual(find("spec"), []);
 });
 
+await test("Пробельное имя модуля сохраняется, идентификатор остаётся путём", (t) => {
+  const visor = openVisor(":memory:");
+  t.after(() => visor.close());
+  const path = "src/ .ts";
+  const { modelId } = visor.index(scope, { revision, files: [{ path, content: "" }] });
+  assert.deepEqual(visor.findModules(scope, { revision, query: "" }), {
+    revision,
+    modelId,
+    modules: [{ id: path, name: " ", paths: [path] }],
+  });
+  assert.throws(() => visor.getContext(scope, { revision, modelId, moduleIds: [" "], include: [] }), {
+    code: "invalid-input",
+  });
+});
+
 await test("Граф по синтаксису исключает комментарии, строки и дубли, связывает тесты и документацию", (t) => {
   const visor = indexed(t);
   const input = selection(visor);

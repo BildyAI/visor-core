@@ -4,6 +4,7 @@ import { mkdtempSync, renameSync } from "node:fs";
 import { join, resolve } from "node:path";
 import process from "node:process";
 
+import { modelSchema } from "../src/contract.ts";
 import { build } from "../src/core/models.ts";
 import { journal } from "../src/disk/commit.ts";
 import { initialize, syncDirectory } from "../src/disk/files.ts";
@@ -13,7 +14,7 @@ import { readLegacy } from "./read-v1.mjs";
 const digest = (text) => createHash("sha256").update(text).digest("hex");
 
 function receipt({ id, body }) {
-  const model = JSON.parse(body);
+  const model = modelSchema.parse(JSON.parse(body));
   const knowledge = {
     notes: [],
     links: model.notes.map(({ path, moduleId }) => ({ from: path, to: moduleId, kind: "link" })),

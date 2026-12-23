@@ -1,12 +1,18 @@
 import { modelSchema, sameRevision, VisorError } from "../contract.ts";
 import type { Model, RepositorySnapshot, Revision } from "../contract.ts";
 
-import type { Graph, ModelRecord, Ports, Search } from "./ports.ts";
+import { deriveDirectly } from "./ports.ts";
+import type { DeriveFile, Graph, ModelRecord, Ports, Search } from "./ports.ts";
 import { decodeModel, encode } from "./records.ts";
 import { indexSchema } from "./vault.ts";
 import type { IndexData, Knowledge } from "./vault.ts";
 
-export function build(modelId: string, model: Model, knowledge: Knowledge): IndexData {
+export function build(
+  modelId: string,
+  model: Model,
+  knowledge: Knowledge,
+  derive: DeriveFile = deriveDirectly,
+): IndexData {
   return {
     version: 1,
     modelId,
@@ -15,9 +21,10 @@ export function build(modelId: string, model: Model, knowledge: Knowledge): Inde
       ...model.tests.map(({ path, moduleId }) => ({ from: path, to: moduleId, kind: "test" as const })),
       ...knowledge.links,
     ],
-    modules: model.modules.map(({ name, paths }) => [name, ...paths].map((key) => key.toLowerCase())),
-    notes: knowledge.notes.map(({ path, properties, text }) =>
-      [path, JSON.stringify(properties), text].join("\n").toLowerCase()),
+    modules: model.modules.map(({ id, name, paths }) =>
+      derive("module-search", id, () => [name, ...paths].map((key) => key.toLowerCase()))),
+    notes: knowledge.notes.map(({ path, properties, text }) => derive("note-search", path, () =>
+      [path, JSON.stringify(properties), text].join("\n").toLowerCase())),
   };
 }
 
@@ -105,14 +112,14 @@ export function register(ports: Ports, owner: string, snapshot: RepositorySnapsh
 
     return { value: { modelId: previous.id, revision } };
   }
-  const batch = ports.parseBatch?.(owner, vault);
-  const { modules, dependencies, tests } = ports.analyze(files, batch?.parse);
+  const batch = ports.parseBatch?.(owner, vault, files);
+  const { modules, dependencies, tests } = ports.analyze(files, batch?.parse, batch?.derive);
   const ids = new Set(modules.map(({ id }) => id));
-  const { mentions, ...knowledge } = ports.knowledge(files, ids, vault, batch?.parse);
+  const { mentions, ...knowledge } = ports.knowledge(files, ids, vault, batch?.parse, batch?.derive);
   const notes = mentions.filter(({ moduleId }) => ids.has(moduleId));
   const model = modelSchema.parse({ revision, fingerprint, modules, dependencies, tests, notes });
   const encoded = encode(owner, model, digest);
-  const index = JSON.stringify(build(encoded.id, model, knowledge));
+  const index = JSON.stringify(build(encoded.id, model, knowledge, batch?.derive));
   const record = {
     ...encoded,
     analysis: vault ? "vault-1" : "v1",
@@ -120,7 +127,10 @@ export function register(ports: Ports, owner: string, snapshot: RepositorySnapsh
     knowledge,
     indexHash: digest(index),
   };
-  batch?.save();
 
-  return { value: { modelId: record.id, revision }, change: { kind: "models" as const, revision, record, index } };
+  return {
+    value: { modelId: record.id, revision },
+    change: { kind: "models" as const, revision, record, index },
+    save: batch?.save,
+  };
 }

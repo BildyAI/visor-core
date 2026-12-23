@@ -5,8 +5,23 @@ import type { DirectoryInput, IndexData, Knowledge, Links, Note, VaultInput, Vau
 export type SourceFiles = readonly Readonly<RepositorySnapshot["files"][number]>[];
 export type ParseFile = <T>(kind: string, content: string, parse: () => T) => T;
 export const parseDirectly: ParseFile = (_kind, _content, parse) => parse();
-export type ParseBatch = (owner: string, vault: boolean) => { parse: ParseFile; save(): void };
-export type Analyze = (files: SourceFiles, parse?: ParseFile) => Pick<Model, "modules" | "dependencies" | "tests">;
+export type WatchTarget = (target: string, basename?: boolean) => void;
+export type DeriveFile = <T>(
+  kind: "imports" | "links" | "module-search" | "note-search",
+  path: string,
+  build: (watch: WatchTarget) => T,
+) => T;
+export const deriveDirectly: DeriveFile = (_kind, _path, build) => build(() => undefined);
+export type ParseBatch = (owner: string, vault: boolean, files: SourceFiles) => {
+  parse: ParseFile;
+  derive?: DeriveFile;
+  save: () => void;
+} | undefined;
+export type Analyze = (
+  files: SourceFiles,
+  parse?: ParseFile,
+  derive?: DeriveFile,
+) => Pick<Model, "modules" | "dependencies" | "tests">;
 export type LoadFiles = (input: VaultInput) => RepositorySnapshot;
 export type SelectVaultPaths = (root: string) => string[];
 export type LoadDirectory = (input: DirectoryInput) => {
@@ -19,6 +34,7 @@ export type ExtractKnowledge = (
   modules: Set<string>,
   vault: boolean,
   parse?: ParseFile,
+  derive?: DeriveFile,
 ) => Knowledge & { mentions: Model["notes"] };
 
 export interface StoredRecord {

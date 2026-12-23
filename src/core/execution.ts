@@ -31,6 +31,7 @@ const rights = {
 interface Result<T> {
   value: T;
   change?: Change;
+  save?: (() => void) | undefined;
 }
 
 export function invoke<T>(
@@ -56,7 +57,7 @@ export function invoke<T>(
       throw new VisorError("forbidden");
     }
 
-    const { value, change } = perform(owner);
+    const { value, change, save } = perform(owner);
     freeze(value);
     if (!change) {
       audit.append(event("ok"));
@@ -70,6 +71,11 @@ export function invoke<T>(
         } catch {
           // Квитанция уже сохранена. Восстановим индекс при первом чтении.
         }
+      }
+      try {
+        save?.();
+      } catch {
+        // Ускоряющий пакет можно пересчитать после успешной фиксации.
       }
 
       return value;
